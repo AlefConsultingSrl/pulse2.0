@@ -147,7 +147,12 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      onesignal_public_config: {
+        Row: {
+          app_id: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       pulse_cron_disable: { Args: never; Returns: undefined }
