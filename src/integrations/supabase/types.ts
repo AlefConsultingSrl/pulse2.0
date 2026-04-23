@@ -46,6 +46,27 @@ export type Database = {
           },
         ]
       }
+      notification_log: {
+        Row: {
+          id: string
+          onesignal_response: Json | null
+          sent_at: string
+          status: string
+        }
+        Insert: {
+          id?: string
+          onesignal_response?: Json | null
+          sent_at?: string
+          status: string
+        }
+        Update: {
+          id?: string
+          onesignal_response?: Json | null
+          sent_at?: string
+          status?: string
+        }
+        Relationships: []
+      }
       notification_schedule: {
         Row: {
           active_days: Json
