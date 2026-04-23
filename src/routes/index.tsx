@@ -157,10 +157,13 @@ function QuestionnaireRunner({ q }: { q: ActiveQuestionnaire }) {
       return;
     }
     setSubmitting(true);
-    const payload = q.questions.map<Answer>((qq) => {
-      const a = answers[qq.id];
-      return a ?? { questionId: qq.id, type: qq.type, value: null };
-    });
+    const payload = q.questions
+      .filter((qq) => !qq.frozen)
+      .map<Answer>((qq) => {
+        const a = answers[qq.id];
+        if (a) return a;
+        return { questionId: qq.id, type: qq.type, questionText: qq.text, value: null };
+      });
     const { error } = await supabase.from("feedback_responses").insert({
       questionnaire_id: q.id,
       user_code: getUserCode(),
@@ -211,7 +214,17 @@ function QuestionnaireRunner({ q }: { q: ActiveQuestionnaire }) {
               q={current}
               value={typeof currentAnswer?.value === "number" ? currentAnswer.value : null}
               onChange={(v) =>
-                setAnswer({ questionId: current.id, type: "scale", value: v }, true)
+                setAnswer(
+                  {
+                    questionId: current.id,
+                    type: "scale",
+                    questionText: current.text,
+                    value: v,
+                    scaleSteps: current.steps,
+                    scaleLabels: { min: current.labelMin, max: current.labelMax },
+                  },
+                  true,
+                )
               }
             />
           )}
@@ -220,7 +233,16 @@ function QuestionnaireRunner({ q }: { q: ActiveQuestionnaire }) {
               q={current}
               value={typeof currentAnswer?.value === "string" ? currentAnswer.value : null}
               onChange={(v) =>
-                setAnswer({ questionId: current.id, type: "closed", value: v }, true)
+                setAnswer(
+                  {
+                    questionId: current.id,
+                    type: "closed",
+                    questionText: current.text,
+                    value: v,
+                    options: [...current.options],
+                  },
+                  true,
+                )
               }
             />
           )}
@@ -229,7 +251,10 @@ function QuestionnaireRunner({ q }: { q: ActiveQuestionnaire }) {
               q={current}
               value={typeof currentAnswer?.value === "string" ? currentAnswer.value : ""}
               onChange={(v) =>
-                setAnswer({ questionId: current.id, type: "open", value: v }, false)
+                setAnswer(
+                  { questionId: current.id, type: "open", questionText: current.text, value: v },
+                  false,
+                )
               }
             />
           )}
