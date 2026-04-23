@@ -52,12 +52,12 @@ export function initOneSignal(): Promise<boolean> {
           await OneSignal.init({
             appId,
             allowLocalhostAsSecureOrigin: true,
-            serviceWorkerPath: '/OneSignalSDKWorker.js',
+            // Service worker isolato in /onesignal/ per non collidere col PWA sw.js (scope '/').
+            serviceWorkerPath: 'onesignal/OneSignalSDKWorker.js',
+            serviceWorkerParam: { scope: '/onesignal/' },
           });
-          const userCode = getUserCode();
-          if (userCode) {
-            try { await OneSignal.login(userCode); } catch { /* noop */ }
-          }
+          // login() iniziale: associa l'alias se l'utente è già iscritto.
+          await safeLogin(OneSignal);
           resolve(true);
         } catch (e) {
           console.error('OneSignal init error', e);
@@ -67,6 +67,17 @@ export function initOneSignal(): Promise<boolean> {
     });
   })();
   return initPromise;
+}
+
+async function safeLogin(OneSignal: any): Promise<void> {
+  const userCode = getUserCode();
+  if (!userCode) return;
+  try {
+    await OneSignal.login(userCode);
+    console.log('[OneSignal] login() chiamato con alias', userCode);
+  } catch (e) {
+    console.warn('[OneSignal] login() fallito', e);
+  }
 }
 
 export async function isPushOptedIn(): Promise<boolean> {
@@ -84,12 +95,13 @@ export async function setPushOptIn(opt: boolean): Promise<boolean> {
   if (!ok || !window.OneSignal) return false;
   try {
     if (opt) {
-      // Mostra il prompt nativo se non è ancora stato concesso il permesso.
-      const perm = await window.OneSignal.Notifications.permission;
-      if (!perm) {
-        await window.OneSignal.Notifications.requestPermission();
-      }
+      // optIn() richiede internamente il permesso del browser se non già concesso
+      // e crea la PushSubscription (e quindi il "player" su OneSignal).
       await window.OneSignal.User.PushSubscription.optIn();
+      // Dopo l'opt-in il device esiste: ri-associa l'alias per sicurezza.
+      await safeLogin(window.OneSignal);
+      const id = window.OneSignal.User?.PushSubscription?.id;
+      console.log('[OneSignal] subscription id dopo optIn:', id);
     } else {
       await window.OneSignal.User.PushSubscription.optOut();
     }
