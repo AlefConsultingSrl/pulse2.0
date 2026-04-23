@@ -150,7 +150,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      pulse_cron_disable: { Args: never; Returns: undefined }
+      pulse_cron_enable: { Args: never; Returns: undefined }
+      pulse_cron_is_active: { Args: never; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
