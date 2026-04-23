@@ -13,12 +13,14 @@ declare global {
 let initPromise: Promise<boolean> | null = null;
 
 async function fetchAppId(): Promise<string | null> {
+  // Legge da una view pubblica che espone solo app_id (mai api_key),
+  // così funziona anche per utenti anonimi su /profilo.
   const { data } = await supabase
-    .from('onesignal_config')
+    .from('onesignal_public_config' as any)
     .select('app_id')
     .limit(1)
     .maybeSingle();
-  return data?.app_id ?? null;
+  return (data as any)?.app_id ?? null;
 }
 
 function loadSdk(): Promise<void> {
