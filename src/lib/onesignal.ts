@@ -15,11 +15,12 @@ let initPromise: Promise<boolean> | null = null;
 async function fetchAppId(): Promise<string | null> {
   // Legge da una view pubblica che espone solo app_id (mai api_key),
   // così funziona anche per utenti anonimi su /profilo.
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('onesignal_public_config' as any)
     .select('app_id')
     .limit(1)
     .maybeSingle();
+  console.log('[DEBUG] fetchAppId result:', { data, error });
   return (data as any)?.app_id ?? null;
 }
 
@@ -56,6 +57,7 @@ export function initOneSignal(): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
       window.OneSignalDeferred!.push(async (OneSignal) => {
         try {
+          console.log('[DEBUG] OneSignal.init chiamato con appId:', appId);
           await OneSignal.init({
             appId,
             allowLocalhostAsSecureOrigin: true,
@@ -105,7 +107,9 @@ export async function isPushOptedIn(): Promise<boolean> {
 }
 
 export async function setPushOptIn(opt: boolean): Promise<boolean> {
+  console.log('[DEBUG] setPushOptIn chiamato', { opt });
   const ok = await initOneSignal();
+  console.log('[DEBUG] initOneSignal result:', ok);
   if (!ok || !window.OneSignal) return false;
   try {
     if (opt) {
