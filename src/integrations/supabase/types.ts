@@ -14,7 +14,116 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      feedback_responses: {
+        Row: {
+          answers: Json
+          id: string
+          questionnaire_id: string
+          submitted_at: string
+          user_code: string
+        }
+        Insert: {
+          answers?: Json
+          id?: string
+          questionnaire_id: string
+          submitted_at?: string
+          user_code: string
+        }
+        Update: {
+          answers?: Json
+          id?: string
+          questionnaire_id?: string
+          submitted_at?: string
+          user_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_responses_questionnaire_id_fkey"
+            columns: ["questionnaire_id"]
+            isOneToOne: false
+            referencedRelation: "questionnaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_schedule: {
+        Row: {
+          active_days: Json
+          created_at: string
+          frequency_per_week: number
+          id: string
+          last_sent_at: string | null
+          next_scheduled_at: string | null
+          time_window_end: string
+          time_window_start: string
+        }
+        Insert: {
+          active_days?: Json
+          created_at?: string
+          frequency_per_week?: number
+          id?: string
+          last_sent_at?: string | null
+          next_scheduled_at?: string | null
+          time_window_end?: string
+          time_window_start?: string
+        }
+        Update: {
+          active_days?: Json
+          created_at?: string
+          frequency_per_week?: number
+          id?: string
+          last_sent_at?: string | null
+          next_scheduled_at?: string | null
+          time_window_end?: string
+          time_window_start?: string
+        }
+        Relationships: []
+      }
+      onesignal_config: {
+        Row: {
+          api_key: string | null
+          app_id: string | null
+          created_at: string
+          id: string
+        }
+        Insert: {
+          api_key?: string | null
+          app_id?: string | null
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          api_key?: string | null
+          app_id?: string | null
+          created_at?: string
+          id?: string
+        }
+        Relationships: []
+      }
+      questionnaires: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          questions: Json
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          questions?: Json
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          questions?: Json
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
