@@ -61,9 +61,7 @@ export function initOneSignal(): Promise<boolean> {
           await OneSignal.init({
             appId,
             allowLocalhostAsSecureOrigin: true,
-            // Service worker isolato in /onesignal/ per non collidere col PWA sw.js (scope '/').
-            serviceWorkerPath: 'onesignal/OneSignalSDKWorker.js',
-            serviceWorkerParam: { scope: '/onesignal/' },
+            // Worker servito alla root: /OneSignalSDKWorker.js (default OneSignal v16).
           });
           // login() iniziale: associa l'alias se l'utente è già iscritto.
           await safeLogin(OneSignal);
