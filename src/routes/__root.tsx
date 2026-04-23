@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import appCss from "../styles.css?url";
 import { UserBottomNav } from "@/components/UserBottomNav";
 import { PWAInstallBanner } from "@/components/PWAInstallBanner";
+import { AltaFooter } from "@/components/AltaFooter";
 import { getUserCode } from "@/lib/user-identity";
 
 function NotFoundComponent() {
@@ -102,8 +103,11 @@ function RootComponent() {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-20">
-      <Outlet />
+    <div className="flex min-h-screen flex-col bg-background pb-20">
+      <div className="flex-1">
+        <Outlet />
+      </div>
+      <AltaFooter />
       <PWAInstallBanner />
       <UserBottomNav />
     </div>

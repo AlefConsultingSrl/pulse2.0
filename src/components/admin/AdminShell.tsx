@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+import { AltaFooter } from "@/components/AltaFooter";
 
 const NAV = [
   { to: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -130,8 +131,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* Contenuto */}
-        <main className="flex-1 overflow-x-hidden">
-          <div className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-10">{children}</div>
+        <main className="flex flex-1 flex-col overflow-x-hidden">
+          <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-10">{children}</div>
+          <AltaFooter />
         </main>
       </div>
     </div>

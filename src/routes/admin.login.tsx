@@ -3,6 +3,7 @@ import { useState } from "react";
 import { LogIn, AlertCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { touchAdminActivity } from "@/lib/admin-session";
+import { AltaFooter } from "@/components/AltaFooter";
 
 export const Route = createFileRoute("/admin/login")({
   head: () => ({
@@ -39,7 +40,8 @@ function AdminLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--gradient-brand)] px-4">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--gradient-brand)] px-4 py-8">
+      <div className="flex-1" />
       <div className="w-full max-w-sm rounded-xl border border-border bg-card p-8 shadow-elegant">
         <div className="mb-6 text-center">
           <p className="text-xs font-medium uppercase tracking-widest text-secondary">Pulse</p>
@@ -98,6 +100,8 @@ function AdminLoginPage() {
           </Link>
         </div>
       </div>
+      <div className="flex-1" />
+      <AltaFooter />
     </div>
   );
 }
