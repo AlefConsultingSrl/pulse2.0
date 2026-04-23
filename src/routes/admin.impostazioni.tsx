@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { Loader2, Save, Send, Trash2, AlertTriangle, BellRing, KeyRound, Info, RefreshCw } from "lucide-react";
+import { useEffect, useState, useCallback } from "react";
+import {
+  Loader2, Save, Send, Trash2, AlertTriangle, BellRing, KeyRound,
+  Info, RefreshCw, Clock, CheckCircle2, XCircle, Power,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/admin/impostazioni")({
@@ -9,6 +12,14 @@ export const Route = createFileRoute("/admin/impostazioni")({
 });
 
 const APP_VERSION = "1.0.0";
+const CRON_JOB_NAME = "pulse-notification-tick";
+
+type LogRow = {
+  id: string;
+  sent_at: string;
+  status: "success" | "failed";
+  onesignal_response: unknown;
+};
 
 function ImpostazioniPage() {
   const [loading, setLoading] = useState(true);
@@ -24,28 +35,71 @@ function ImpostazioniPage() {
 
   const [lastSent, setLastSent] = useState<string | null>(null);
   const [nextScheduled, setNextScheduled] = useState<string | null>(null);
+  const [frequency, setFrequency] = useState<number>(0);
+  const [sentThisWeek, setSentThisWeek] = useState<number>(0);
+  const [logs, setLogs] = useState<LogRow[]>([]);
   const [sendingNow, setSendingNow] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
+
+  const [cronActive, setCronActive] = useState<boolean | null>(null);
+  const [togglingCron, setTogglingCron] = useState(false);
+
+  const refreshSchedule = useCallback(async () => {
+    const [sRes, logRes, cronRes] = await Promise.all([
+      supabase.from("notification_schedule")
+        .select("last_sent_at, next_scheduled_at, frequency_per_week")
+        .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      supabase.from("notification_log")
+        .select("id, sent_at, status, onesignal_response")
+        .order("sent_at", { ascending: false }).limit(20),
+      supabase.rpc("pulse_cron_is_active" as never).then(
+        (r) => r,
+        () => ({ data: null, error: { message: "rpc_unavailable" } }),
+      ),
+    ]);
+    setLastSent(sRes.data?.last_sent_at ?? null);
+    setNextScheduled(sRes.data?.next_scheduled_at ?? null);
+    setFrequency(sRes.data?.frequency_per_week ?? 0);
+    setLogs((logRes.data ?? []) as LogRow[]);
+
+    // Conta success di questa settimana (lunedì 00:00 UTC).
+    const now = new Date();
+    const day = now.getUTCDay();
+    const diff = day === 0 ? -6 : 1 - day;
+    const weekStart = new Date(now);
+    weekStart.setUTCDate(weekStart.getUTCDate() + diff);
+    weekStart.setUTCHours(0, 0, 0, 0);
+    const { count } = await supabase.from("notification_log")
+      .select("*", { count: "exact", head: true })
+      .eq("status", "success")
+      .gte("sent_at", weekStart.toISOString());
+    setSentThisWeek(count ?? 0);
+
+    // Stato cron via RPC; se RPC non esiste, assume sconosciuto.
+    const cronData = (cronRes as { data: unknown }).data;
+    if (typeof cronData === "boolean") {
+      setCronActive(cronData);
+    } else {
+      setCronActive(null);
+    }
+  }, []);
 
   useEffect(() => {
     let cancel = false;
     (async () => {
-      const [cfgRes, sRes] = await Promise.all([
-        supabase.from("onesignal_config").select("*").order("created_at", { ascending: false }).limit(1).maybeSingle(),
-        supabase.from("notification_schedule").select("last_sent_at, next_scheduled_at").order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      ]);
+      const cfgRes = await supabase.from("onesignal_config")
+        .select("*").order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (cancel) return;
       if (cfgRes.data) {
         setConfigId(cfgRes.data.id);
         setAppId(cfgRes.data.app_id ?? "");
         setApiKey(cfgRes.data.api_key ?? "");
       }
-      setLastSent(sRes.data?.last_sent_at ?? null);
-      setNextScheduled(sRes.data?.next_scheduled_at ?? null);
+      await refreshSchedule();
       setLoading(false);
     })();
     return () => { cancel = true; };
-  }, []);
+  }, [refreshSchedule]);
 
   const saveConfig = async () => {
     setSavingCfg(true);
@@ -80,16 +134,12 @@ function ImpostazioniPage() {
   const sendTestNow = async () => {
     if (!confirm("Inviare subito una notifica push a tutti gli iscritti?")) return;
     setSendingNow(true);
-    const { data, error } = await supabase.functions.invoke("send-notifications", {
+    const { error } = await supabase.functions.invoke("send-notifications", {
       body: { message: "🔔 Test notifica Pulse" },
     });
     setSendingNow(false);
     if (error) { alert("Errore: " + error.message); return; }
-    alert("Inviato. Risposta: " + JSON.stringify(data));
-    // refresh last_sent
-    const { data: s } = await supabase.from("notification_schedule").select("last_sent_at, next_scheduled_at").order("created_at", { ascending: false }).limit(1).maybeSingle();
-    setLastSent(s?.last_sent_at ?? null);
-    setNextScheduled(s?.next_scheduled_at ?? null);
+    await refreshSchedule();
   };
 
   const recalculateNext = async () => {
@@ -100,21 +150,44 @@ function ImpostazioniPage() {
     setNextScheduled((data as { next_scheduled_at?: string })?.next_scheduled_at ?? null);
   };
 
+  const toggleCron = async () => {
+    if (cronActive === null) {
+      alert("Lo stato del cron non è disponibile. Controlla la configurazione del database.");
+      return;
+    }
+    const willActivate = !cronActive;
+    if (!confirm(willActivate
+      ? "Attivare il cron automatico? Le notifiche partiranno secondo la pianificazione."
+      : "Disattivare il cron automatico? Nessuna notifica verrà inviata finché non lo riattivi.")) return;
+    setTogglingCron(true);
+    const rpcName = willActivate ? "pulse_cron_enable" : "pulse_cron_disable";
+    const { error } = await supabase.rpc(rpcName as never);
+    setTogglingCron(false);
+    if (error) { alert("Errore: " + error.message); return; }
+    await refreshSchedule();
+  };
+
   const resetData = async () => {
     if (resetText !== "ELIMINA") { alert('Devi digitare esattamente "ELIMINA".'); return; }
-    if (!confirm("ULTIMA CONFERMA: cancellare TUTTI i feedback e azzerare lo stato delle notifiche?")) return;
+    if (!confirm("ULTIMA CONFERMA: cancellare TUTTI i feedback, i log notifiche e azzerare lo stato delle notifiche?")) return;
     setResetting(true);
     const { error: e1 } = await supabase.from("feedback_responses").delete().not("id", "is", null);
     const { error: e2 } = await supabase.from("notification_schedule").update({
       last_sent_at: null, next_scheduled_at: null,
     }).not("id", "is", null);
+    const { error: e3 } = await supabase.from("notification_log").delete().not("id", "is", null);
     setResetting(false);
-    if (e1 || e2) { alert("Errore: " + (e1?.message || e2?.message)); return; }
+    if (e1 || e2 || e3) { alert("Errore: " + (e1?.message || e2?.message || e3?.message)); return; }
     setResetText("");
+    await refreshSchedule();
     alert("Reset completato.");
   };
 
   if (loading) return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-secondary" /></div>;
+
+  const fmt = (iso: string | null) => iso
+    ? new Date(iso).toLocaleString("it-IT", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
+    : "—";
 
   return (
     <div className="space-y-8">
@@ -122,6 +195,86 @@ function ImpostazioniPage() {
         <h2 className="font-serif text-3xl text-foreground">Impostazioni</h2>
         <p className="mt-1 text-sm text-muted-foreground">Notifiche, reset dati e info sistema.</p>
       </div>
+
+      {/* Stato cron + prossima notifica */}
+      <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
+        <div className="mb-4 flex items-center gap-2">
+          <Clock className="h-4 w-4 text-secondary" />
+          <h3 className="font-serif text-xl text-foreground">Cron automatico</h3>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <InfoBox
+            label="Stato"
+            value={cronActive === null ? "Sconosciuto" : cronActive ? "✅ Attivo (ogni 10 min)" : "⏸ Disattivato"}
+          />
+          <InfoBox label="Prossima notifica" value={fmt(nextScheduled)} />
+          <InfoBox label="Inviate questa settimana" value={`${sentThisWeek} / ${frequency || "∞"}`} />
+        </div>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <button onClick={recalculateNext} disabled={recalculating}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm hover:bg-muted disabled:opacity-60">
+            {recalculating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            Ricalcola prossima
+          </button>
+          <button onClick={toggleCron} disabled={togglingCron || cronActive === null}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm hover:bg-muted disabled:opacity-60">
+            {togglingCron ? <Loader2 className="h-4 w-4 animate-spin" /> : <Power className="h-4 w-4" />}
+            {cronActive ? "Disattiva cron" : "Attiva cron"}
+          </button>
+          <button onClick={sendTestNow} disabled={sendingNow}
+            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent/90 disabled:opacity-60">
+            {sendingNow ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            Invia ora
+          </button>
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Ultima notifica inviata: {fmt(lastSent)}
+        </p>
+      </section>
+
+      {/* Log notifiche */}
+      <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
+        <div className="mb-4 flex items-center gap-2">
+          <BellRing className="h-4 w-4 text-secondary" />
+          <h3 className="font-serif text-xl text-foreground">Log notifiche (ultime 20)</h3>
+        </div>
+        {logs.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nessun invio registrato.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
+                  <th className="py-2 pr-3">Data e ora</th>
+                  <th className="py-2 pr-3">Esito</th>
+                  <th className="py-2">Risposta OneSignal</th>
+                </tr>
+              </thead>
+              <tbody>
+                {logs.map((l) => (
+                  <tr key={l.id} className="border-b border-border/50 align-top">
+                    <td className="py-2 pr-3 whitespace-nowrap">{new Date(l.sent_at).toLocaleString("it-IT")}</td>
+                    <td className="py-2 pr-3">
+                      {l.status === "success" ? (
+                        <span className="inline-flex items-center gap-1 text-secondary">
+                          <CheckCircle2 className="h-4 w-4" /> success
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-destructive">
+                          <XCircle className="h-4 w-4" /> failed
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2 font-mono text-xs text-muted-foreground">
+                      <code className="line-clamp-2 break-all">{JSON.stringify(l.onesignal_response)}</code>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       {/* OneSignal */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
@@ -158,30 +311,6 @@ function ImpostazioniPage() {
         </div>
       </section>
 
-      {/* Notifiche manuali */}
-      <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
-        <div className="mb-4 flex items-center gap-2">
-          <Send className="h-4 w-4 text-secondary" />
-          <h3 className="font-serif text-xl text-foreground">Notifiche manuali</h3>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <InfoBox label="Ultima inviata" value={lastSent ? new Date(lastSent).toLocaleString("it-IT") : "Mai"} />
-          <InfoBox label="Prossima pianificata" value={nextScheduled ? new Date(nextScheduled).toLocaleString("it-IT") : "Non pianificata"} />
-        </div>
-        <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <button onClick={recalculateNext} disabled={recalculating}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm hover:bg-muted disabled:opacity-60">
-            {recalculating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            Ricalcola prossima
-          </button>
-          <button onClick={sendTestNow} disabled={sendingNow}
-            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent/90 disabled:opacity-60">
-            {sendingNow ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            Invia ora
-          </button>
-        </div>
-      </section>
-
       {/* Reset */}
       <section className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">
         <div className="mb-3 flex items-center gap-2">
@@ -189,7 +318,7 @@ function ImpostazioniPage() {
           <h3 className="font-serif text-xl text-destructive">Zona pericolosa</h3>
         </div>
         <p className="text-sm text-foreground">
-          Elimina <strong>tutti i feedback</strong> e azzera lo stato delle notifiche (last_sent_at, next_scheduled_at).
+          Elimina <strong>tutti i feedback</strong>, i <strong>log notifiche</strong> e azzera lo stato dello schedule (last_sent_at, next_scheduled_at).
           Le domande del questionario restano intatte. <strong>L'azione è irreversibile.</strong>
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -212,7 +341,7 @@ function ImpostazioniPage() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <InfoBox label="Versione app" value={APP_VERSION} />
-          <InfoBox label="Cron automatico" value="Da attivare nel prossimo step" />
+          <InfoBox label="Tick cron" value="ogni 10 minuti" />
         </div>
       </section>
     </div>

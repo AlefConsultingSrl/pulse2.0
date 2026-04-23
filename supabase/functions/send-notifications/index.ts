@@ -53,8 +53,16 @@ Deno.serve(async (req) => {
         contents: { en: message, it: message },
       }),
     });
-    const json = await res.json();
-    if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    const success = res.ok;
+
+    // Logga sempre in notification_log.
+    await supabase.from("notification_log").insert({
+      status: success ? "success" : "failed",
+      onesignal_response: { http_status: res.status, body: json, manual: true },
+    });
+
+    if (!success) {
       return new Response(JSON.stringify({ error: "onesignal_error", details: json }), {
         status: 502, headers: { ...cors, "Content-Type": "application/json" },
       });

@@ -46,6 +46,27 @@ export type Database = {
           },
         ]
       }
+      notification_log: {
+        Row: {
+          id: string
+          onesignal_response: Json | null
+          sent_at: string
+          status: string
+        }
+        Insert: {
+          id?: string
+          onesignal_response?: Json | null
+          sent_at?: string
+          status: string
+        }
+        Update: {
+          id?: string
+          onesignal_response?: Json | null
+          sent_at?: string
+          status?: string
+        }
+        Relationships: []
+      }
       notification_schedule: {
         Row: {
           active_days: Json
@@ -129,7 +150,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      pulse_cron_disable: { Args: never; Returns: undefined }
+      pulse_cron_enable: { Args: never; Returns: undefined }
+      pulse_cron_is_active: { Args: never; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
