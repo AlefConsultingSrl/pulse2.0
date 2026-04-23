@@ -1,16 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/admin/")({
-  component: AdminDashboard,
+  beforeLoad: () => {
+    // Se siamo qui, il guard del layout /admin ha già confermato la sessione admin.
+    // Reindirizza alla dashboard.
+    throw redirect({ to: "/admin/dashboard" });
+  },
 });
-
-function AdminDashboard() {
-  return (
-    <div>
-      <h2 className="font-serif text-3xl text-foreground">Benvenuto</h2>
-      <p className="mt-2 text-muted-foreground">
-        Da qui gestirai questionari, notifiche e risposte. Sezioni in arrivo.
-      </p>
-    </div>
-  );
-}
