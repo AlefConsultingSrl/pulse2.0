@@ -3,6 +3,7 @@ import { useState } from "react";
 import { LogIn, AlertCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { touchAdminActivity } from "@/lib/admin-session";
+import { AltaFooter } from "@/components/AltaFooter";
 
 export const Route = createFileRoute("/admin/login")({
   head: () => ({
@@ -98,6 +99,8 @@ function AdminLoginPage() {
           </Link>
         </div>
       </div>
+      <div className="flex-1" />
+      <AltaFooter />
     </div>
   );
 }
