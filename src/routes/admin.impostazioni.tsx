@@ -282,6 +282,15 @@ function ImpostazioniPage() {
           <KeyRound className="h-4 w-4 text-secondary" />
           <h3 className="font-serif text-xl text-foreground">Credenziali OneSignal</h3>
         </div>
+        {!apiKey.trim() && (
+          <div className="mb-4 flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <p className="font-semibold">API Key OneSignal mancante</p>
+              <p className="text-destructive/80">Le notifiche push non funzioneranno finché non inserisci la REST API Key qui sotto e premi Salva.</p>
+            </div>
+          </div>
+        )}
         <div className="space-y-3">
           <div>
             <label className="text-xs uppercase tracking-wider text-muted-foreground">App ID</label>

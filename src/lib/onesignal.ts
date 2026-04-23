@@ -37,14 +37,21 @@ function loadSdk(): Promise<void> {
   });
 }
 
-/** Inizializza OneSignal una sola volta. Ritorna true se attivo. */
+/** Inizializza OneSignal una sola volta. Ritorna true se attivo.
+ *  Se l'init fallisce (es. app_id mancante, SDK ko, init error), la cache
+ *  viene svuotata così il prossimo tentativo (reload o nuovo click) ritenta. */
 export function initOneSignal(): Promise<boolean> {
   if (typeof window === 'undefined') return Promise.resolve(false);
   if (initPromise) return initPromise;
   initPromise = (async () => {
     const appId = await fetchAppId();
     if (!appId) return false;
-    await loadSdk();
+    try {
+      await loadSdk();
+    } catch (e) {
+      console.error('[OneSignal] loadSdk error', e);
+      return false;
+    }
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     return new Promise<boolean>((resolve) => {
       window.OneSignalDeferred!.push(async (OneSignal) => {
@@ -65,7 +72,14 @@ export function initOneSignal(): Promise<boolean> {
         }
       });
     });
-  })();
+  })().then((ok) => {
+    if (!ok) initPromise = null; // reset così si può ritentare
+    return ok;
+  }).catch((e) => {
+    console.error('[OneSignal] init unexpected error', e);
+    initPromise = null;
+    return false;
+  });
   return initPromise;
 }
 
