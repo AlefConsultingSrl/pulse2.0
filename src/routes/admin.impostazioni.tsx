@@ -75,9 +75,10 @@ function ImpostazioniPage() {
       .gte("sent_at", weekStart.toISOString());
     setSentThisWeek(count ?? 0);
 
-    // Stato cron via RPC; se RPC non esiste, assume attivo (default).
-    if (cronRes && "data" in cronRes && typeof cronRes.data === "boolean") {
-      setCronActive(cronRes.data);
+    // Stato cron via RPC; se RPC non esiste, assume sconosciuto.
+    const cronData = (cronRes as { data: unknown }).data;
+    if (typeof cronData === "boolean") {
+      setCronActive(cronData);
     } else {
       setCronActive(null);
     }
@@ -255,7 +256,7 @@ function ImpostazioniPage() {
                     <td className="py-2 pr-3 whitespace-nowrap">{new Date(l.sent_at).toLocaleString("it-IT")}</td>
                     <td className="py-2 pr-3">
                       {l.status === "success" ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                        <span className="inline-flex items-center gap-1 text-secondary">
                           <CheckCircle2 className="h-4 w-4" /> success
                         </span>
                       ) : (
