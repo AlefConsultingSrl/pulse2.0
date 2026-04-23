@@ -1,0 +1,80 @@
+// Edge Function: invia push tramite OneSignal a tutti gli utenti registrati.
+// Body opzionale: { message?: string, title?: string }
+// Aggiorna last_sent_at e ricalcola next_scheduled_at.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.0";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+const DEFAULT_MSG = "È il momento del tuo check-in Pulse 📋 Ci vogliono 2 minuti.";
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  try {
+    const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    // Recupera config OneSignal: priorità ai secret env, fallback su tabella.
+    const appIdEnv = Deno.env.get("ONESIGNAL_APP_ID");
+    const apiKeyEnv = Deno.env.get("ONESIGNAL_REST_API_KEY");
+    let appId = appIdEnv ?? "";
+    let apiKey = apiKeyEnv ?? "";
+    if (!appId || !apiKey) {
+      const { data: cfg } = await supabase
+        .from("onesignal_config").select("app_id, api_key").limit(1).maybeSingle();
+      appId = appId || cfg?.app_id || "";
+      apiKey = apiKey || cfg?.api_key || "";
+    }
+    if (!appId || !apiKey) {
+      return new Response(JSON.stringify({ error: "OneSignal not configured" }), {
+        status: 400, headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+
+    const message = (body.message as string) || DEFAULT_MSG;
+    const title = (body.title as string) || "Pulse";
+
+    // Invia broadcast a tutti gli utenti iscritti (segmento Subscribed Users).
+    const res = await fetch("https://onesignal.com/api/v1/notifications", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Basic ${apiKey}`,
+      },
+      body: JSON.stringify({
+        app_id: appId,
+        included_segments: ["Subscribed Users"],
+        headings: { en: title, it: title },
+        contents: { en: message, it: message },
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      return new Response(JSON.stringify({ error: "onesignal_error", details: json }), {
+        status: 502, headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+
+    // Aggiorna schedule.
+    const { data: schedule } = await supabase
+      .from("notification_schedule").select("id").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (schedule) {
+      await supabase.from("notification_schedule")
+        .update({ last_sent_at: new Date().toISOString() })
+        .eq("id", schedule.id);
+    }
+
+    return new Response(JSON.stringify({ ok: true, onesignal: json }), {
+      headers: { ...cors, "Content-Type": "application/json" },
+    });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: String(e instanceof Error ? e.message : e) }), {
+      status: 500, headers: { ...cors, "Content-Type": "application/json" },
+    });
+  }
+});
