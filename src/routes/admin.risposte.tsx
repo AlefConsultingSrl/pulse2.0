@@ -265,7 +265,7 @@ function ClosedAnalysis({ q, values }: { q: Extract<Question, { type: "closed" }
     <div className="mt-3 h-56">
       <ResponsiveContainer>
         <PieChart>
-          <Pie data={pie} dataKey="value" nameKey="name" outerRadius={80} label={(p: { name: string; percent?: number }) => `${p.name} ${Math.round(((p.percent) ?? 0) * 100)}%`}>
+          <Pie data={pie} dataKey="value" nameKey="name" outerRadius={80} label={(p) => `${p.name ?? ""} ${Math.round((Number(p.percent) || 0) * 100)}%`}>
             {pie.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
           </Pie>
           <Tooltip />
