@@ -17,6 +17,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminSetupRouteImport } from './routes/admin.setup'
 import { Route as AdminRisposteRouteImport } from './routes/admin.risposte'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
+import { Route as AdminImpostazioniRouteImport } from './routes/admin.impostazioni'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
 
 const StoricoRoute = StoricoRouteImport.update({
@@ -59,6 +60,11 @@ const AdminLoginRoute = AdminLoginRouteImport.update({
   path: '/login',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminImpostazioniRoute = AdminImpostazioniRouteImport.update({
+  id: '/impostazioni',
+  path: '/impostazioni',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminDashboardRoute = AdminDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -71,6 +77,7 @@ export interface FileRoutesByFullPath {
   '/profilo': typeof ProfiloRoute
   '/storico': typeof StoricoRoute
   '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/impostazioni': typeof AdminImpostazioniRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/risposte': typeof AdminRisposteRoute
   '/admin/setup': typeof AdminSetupRoute
@@ -81,6 +88,7 @@ export interface FileRoutesByTo {
   '/profilo': typeof ProfiloRoute
   '/storico': typeof StoricoRoute
   '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/impostazioni': typeof AdminImpostazioniRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/risposte': typeof AdminRisposteRoute
   '/admin/setup': typeof AdminSetupRoute
@@ -93,6 +101,7 @@ export interface FileRoutesById {
   '/profilo': typeof ProfiloRoute
   '/storico': typeof StoricoRoute
   '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/impostazioni': typeof AdminImpostazioniRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/risposte': typeof AdminRisposteRoute
   '/admin/setup': typeof AdminSetupRoute
@@ -106,6 +115,7 @@ export interface FileRouteTypes {
     | '/profilo'
     | '/storico'
     | '/admin/dashboard'
+    | '/admin/impostazioni'
     | '/admin/login'
     | '/admin/risposte'
     | '/admin/setup'
@@ -116,6 +126,7 @@ export interface FileRouteTypes {
     | '/profilo'
     | '/storico'
     | '/admin/dashboard'
+    | '/admin/impostazioni'
     | '/admin/login'
     | '/admin/risposte'
     | '/admin/setup'
@@ -127,6 +138,7 @@ export interface FileRouteTypes {
     | '/profilo'
     | '/storico'
     | '/admin/dashboard'
+    | '/admin/impostazioni'
     | '/admin/login'
     | '/admin/risposte'
     | '/admin/setup'
@@ -198,6 +210,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLoginRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/impostazioni': {
+      id: '/admin/impostazioni'
+      path: '/impostazioni'
+      fullPath: '/admin/impostazioni'
+      preLoaderRoute: typeof AdminImpostazioniRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/dashboard': {
       id: '/admin/dashboard'
       path: '/dashboard'
@@ -210,6 +229,7 @@ declare module '@tanstack/react-router' {
 
 interface AdminRouteChildren {
   AdminDashboardRoute: typeof AdminDashboardRoute
+  AdminImpostazioniRoute: typeof AdminImpostazioniRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminRisposteRoute: typeof AdminRisposteRoute
   AdminSetupRoute: typeof AdminSetupRoute
@@ -218,6 +238,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminDashboardRoute: AdminDashboardRoute,
+  AdminImpostazioniRoute: AdminImpostazioniRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminRisposteRoute: AdminRisposteRoute,
   AdminSetupRoute: AdminSetupRoute,
