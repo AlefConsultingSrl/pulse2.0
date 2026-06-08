@@ -416,12 +416,21 @@ function ScaleAnalysis({ q, values }: { q: Extract<Question, { type: "scale" }>;
     step: String(i + 1),
     count: values.filter((v) => v === i + 1).length,
   }));
+  const m = values.length ? mean(values) : null;
+  const med = values.length ? median(values) : null;
+  const delta = m !== null && med !== null ? m - med : null;
   return (
     <div className="mt-3 space-y-3">
-      <div className="grid grid-cols-3 gap-3 text-sm">
-        <Stat label="Media" value={values.length ? mean(values).toFixed(2) : "—"} />
-        <Stat label="Mediana" value={values.length ? median(values).toFixed(2) : "—"} />
+      <div className="grid grid-cols-4 gap-3 text-sm">
+        <Stat label="Media" value={m !== null ? m.toFixed(2) : "—"} />
+        <Stat label="Mediana" value={med !== null ? med.toFixed(2) : "—"} />
         <Stat label="Dev. std" value={values.length >= 2 ? stdDev(values).toFixed(2) : "—"} />
+        <div className="rounded-md bg-muted/40 px-3 py-2">
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Delta</p>
+          <p className={cn("font-serif text-lg", delta === null ? "text-primary" : delta < 0 ? "text-red-500" : delta > 0 ? "text-green-500" : "text-primary")}>
+            {delta !== null ? (delta > 0 ? `+${delta.toFixed(2)}` : delta.toFixed(2)) : "—"}
+          </p>
+        </div>
       </div>
       <div className="h-44">
         <ResponsiveContainer>
