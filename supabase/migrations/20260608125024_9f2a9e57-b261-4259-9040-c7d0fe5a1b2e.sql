@@ -1,0 +1,1 @@
+GRANT SELECT ON public.onesignal_public_config TO anon, authenticated;
