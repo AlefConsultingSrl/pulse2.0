@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
     const message = (body.message as string) || DEFAULT_MSG;
     const title = (body.title as string) || "Pulse";
 
-    // Invia broadcast a tutti gli utenti iscritti (segmento Subscribed Users).
+    // Invia broadcast a tutte le subscription registrate nell'app OneSignal.
     const res = await fetch("https://onesignal.com/api/v1/notifications", {
       method: "POST",
       headers: {
@@ -48,13 +48,13 @@ Deno.serve(async (req) => {
       },
       body: JSON.stringify({
         app_id: appId,
-        included_segments: ["Active Subscriptions"],
+        included_segments: ["Total Subscriptions"],
         headings: { en: title, it: title },
         contents: { en: message, it: message },
       }),
     });
     const json = await res.json().catch(() => ({}));
-    const success = res.ok;
+    const success = res.ok && Boolean(json?.id);
 
     // Logga sempre in notification_log.
     await supabase.from("notification_log").insert({
