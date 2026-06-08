@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { User, Save, Check, Copy, Bell, BellOff, Loader2 } from "lucide-react";
 import { getUserAlias, getUserCode, setUserAlias } from "@/lib/user-identity";
-import { initOneSignal, isPushOptedIn, setPushOptIn, type InitReason } from "@/lib/onesignal";
+import { initOneSignal, isPushOptedIn, setPushOptIn } from "@/lib/onesignal";
 import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/profilo")({
@@ -23,7 +23,6 @@ function ProfiloPage() {
 
   // Push state
   const [pushAvailable, setPushAvailable] = useState(false);
-  const [pushReason, setPushReason] = useState<InitReason | null>(null);
   const [pushChecking, setPushChecking] = useState(true);
   const [pushOn, setPushOn] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
@@ -32,10 +31,9 @@ function ProfiloPage() {
     setCode(getUserCode());
     setAlias(getUserAlias());
     (async () => {
-      const res = await initOneSignal();
-      setPushAvailable(res.ok);
-      setPushReason(res.ok ? null : res.reason ?? 'init_error');
-      if (res.ok) setPushOn(await isPushOptedIn());
+      const ok = await initOneSignal();
+      setPushAvailable(ok);
+      if (ok) setPushOn(await isPushOptedIn());
       setPushChecking(false);
     })();
   }, []);
@@ -156,11 +154,7 @@ function ProfiloPage() {
             </div>
             {!pushChecking && !pushAvailable && (
               <p className="mt-2 text-xs text-muted-foreground">
-                {pushReason === 'no_config' && "Le notifiche non sono ancora configurate dall'amministratore."}
-                {pushReason === 'sdk_load_failed' && "Impossibile caricare il servizio notifiche. Controlla la connessione e riprova."}
-                {pushReason === 'init_error' && "Errore nell'inizializzazione delle notifiche. Prova a ricaricare la pagina."}
-                {pushReason === 'unsupported' && "Il tuo browser non supporta le notifiche push. Su iPhone installa l'app dalla home con 'Aggiungi a schermata Home'."}
-                {!pushReason && "Notifiche non disponibili su questo dispositivo."}
+                Le notifiche non sono ancora configurate dall'amministratore.
               </p>
             )}
           </div>

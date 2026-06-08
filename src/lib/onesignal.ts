@@ -10,24 +10,7 @@ declare global {
   }
 }
 
-export type InitReason =
-  | 'no_config'        // app_id mancante nella view pubblica
-  | 'sdk_load_failed'  // script SDK non caricabile (rete/CSP)
-  | 'init_error'       // OneSignal.init() ha lanciato (es. SW non registrabile)
-  | 'unsupported';     // browser/contesto senza supporto push
-
-export type InitResult = { ok: boolean; reason?: InitReason; error?: string };
-
-let initPromise: Promise<InitResult> | null = null;
-
-function checkSupport(): InitReason | null {
-  if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'unsupported';
-  if (!('serviceWorker' in navigator)) return 'unsupported';
-  if (typeof Notification === 'undefined') return 'unsupported';
-  // window.isSecureContext è true su https e su http://localhost
-  if (typeof window.isSecureContext !== 'undefined' && !window.isSecureContext) return 'unsupported';
-  return null;
-}
+let initPromise: Promise<boolean> | null = null;
 
 async function fetchAppId(): Promise<string | null> {
   // Legge da una view pubblica che espone solo app_id (mai api_key),
@@ -55,28 +38,23 @@ function loadSdk(): Promise<void> {
   });
 }
 
-/** Inizializza OneSignal una sola volta. Ritorna { ok, reason }.
- *  Se l'init fallisce, la cache viene svuotata così il prossimo tentativo ritenta. */
-export function initOneSignal(): Promise<InitResult> {
-  if (typeof window === 'undefined') return Promise.resolve({ ok: false, reason: 'unsupported' });
+/** Inizializza OneSignal una sola volta. Ritorna true se attivo.
+ *  Se l'init fallisce (es. app_id mancante, SDK ko, init error), la cache
+ *  viene svuotata così il prossimo tentativo (reload o nuovo click) ritenta. */
+export function initOneSignal(): Promise<boolean> {
+  if (typeof window === 'undefined') return Promise.resolve(false);
   if (initPromise) return initPromise;
-
-  initPromise = (async (): Promise<InitResult> => {
-    const supportFail = checkSupport();
-    if (supportFail) return { ok: false, reason: supportFail };
-
+  initPromise = (async () => {
     const appId = await fetchAppId();
-    if (!appId) return { ok: false, reason: 'no_config' };
-
+    if (!appId) return false;
     try {
       await loadSdk();
     } catch (e) {
       console.error('[OneSignal] loadSdk error', e);
-      return { ok: false, reason: 'sdk_load_failed', error: String(e instanceof Error ? e.message : e) };
+      return false;
     }
-
     window.OneSignalDeferred = window.OneSignalDeferred || [];
-    return new Promise<InitResult>((resolve) => {
+    return new Promise<boolean>((resolve) => {
       window.OneSignalDeferred!.push(async (OneSignal) => {
         try {
           console.log('[DEBUG] OneSignal.init chiamato con appId:', appId);
@@ -87,20 +65,20 @@ export function initOneSignal(): Promise<InitResult> {
           });
           // login() iniziale: associa l'alias se l'utente è già iscritto.
           await safeLogin(OneSignal);
-          resolve({ ok: true });
+          resolve(true);
         } catch (e) {
           console.error('OneSignal init error', e);
-          resolve({ ok: false, reason: 'init_error', error: String(e instanceof Error ? e.message : e) });
+          resolve(false);
         }
       });
     });
-  })().then((res) => {
-    if (!res.ok) initPromise = null; // reset così si può ritentare
-    return res;
+  })().then((ok) => {
+    if (!ok) initPromise = null; // reset così si può ritentare
+    return ok;
   }).catch((e) => {
     console.error('[OneSignal] init unexpected error', e);
     initPromise = null;
-    return { ok: false, reason: 'init_error', error: String(e instanceof Error ? e.message : e) } as InitResult;
+    return false;
   });
   return initPromise;
 }
@@ -117,8 +95,8 @@ async function safeLogin(OneSignal: any): Promise<void> {
 }
 
 export async function isPushOptedIn(): Promise<boolean> {
-  const res = await initOneSignal();
-  if (!res.ok || !window.OneSignal) return false;
+  const ok = await initOneSignal();
+  if (!ok || !window.OneSignal) return false;
   try {
     return Boolean(window.OneSignal.User?.PushSubscription?.optedIn);
   } catch {
@@ -128,9 +106,9 @@ export async function isPushOptedIn(): Promise<boolean> {
 
 export async function setPushOptIn(opt: boolean): Promise<boolean> {
   console.log('[DEBUG] setPushOptIn chiamato', { opt });
-  const res = await initOneSignal();
-  console.log('[DEBUG] initOneSignal result:', res);
-  if (!res.ok || !window.OneSignal) return false;
+  const ok = await initOneSignal();
+  console.log('[DEBUG] initOneSignal result:', ok);
+  if (!ok || !window.OneSignal) return false;
   try {
     if (opt) {
       // optIn() richiede internamente il permesso del browser se non già concesso
