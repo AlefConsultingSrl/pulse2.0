@@ -173,11 +173,11 @@ Deno.serve(async (req) => {
           "Content-Type": "application/json",
           "Authorization": `Basic ${effectiveApiKey}`,
         },
-        body: JSON.stringify({
+      body: JSON.stringify({
           app_id: effectiveAppId,
-          included_segments: ["Subscribed Users"],
-          headings: { en: DEFAULT_TITLE, it: DEFAULT_TITLE },
-          contents: { en: DEFAULT_MSG, it: DEFAULT_MSG },
+          included_segments: ["Total Subscriptions"],
+          headings: { en: schedule.notification_title || DEFAULT_TITLE, it: schedule.notification_title || DEFAULT_TITLE },
+          contents: { en: schedule.notification_message || DEFAULT_MSG, it: schedule.notification_message || DEFAULT_MSG },
         }),
       });
       osStatus = res.status;
