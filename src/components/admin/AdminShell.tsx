@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import {
-  LayoutDashboard, ListChecks, MessagesSquare, Settings, LogOut, Menu, X, ShieldCheck,
+  LayoutDashboard, ListChecks, MessagesSquare, LogOut, Menu, X, ShieldCheck,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -11,7 +11,6 @@ const NAV = [
   { to: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/admin/setup", label: "Setup", icon: ListChecks },
   { to: "/admin/risposte", label: "Risposte", icon: MessagesSquare },
-  { to: "/admin/impostazioni", label: "Impostazioni", icon: Settings },
 ] as const;
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
