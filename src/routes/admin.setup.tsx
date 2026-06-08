@@ -112,40 +112,8 @@ function SetupPage() {
     alert("Questionario salvato.");
   };
 
-  const saveSchedule = async () => {
-    if (!schedule) return;
-    setSavingS(true);
-    const payload = {
-      frequency_per_week: schedule.frequency_per_week,
-      time_window_start: schedule.time_window_start,
-      time_window_end: schedule.time_window_end,
-      active_days: schedule.active_days as unknown as never,
-    };
-    let res;
-    if (schedule.id) {
-      res = await supabase.from("notification_schedule").update(payload).eq("id", schedule.id);
-    } else {
-      res = await supabase.from("notification_schedule").insert(payload);
-    }
-    if (!res.error) {
-      // Ricalcola next_scheduled_at via edge function
-      await supabase.functions.invoke("calculate-next-notification");
-      const { data } = await supabase.from("notification_schedule").select("*").order("created_at", { ascending: false }).limit(1).maybeSingle();
-      if (data) {
-        setSchedule({
-          id: data.id,
-          frequency_per_week: data.frequency_per_week,
-          time_window_start: data.time_window_start.slice(0, 5),
-          time_window_end: data.time_window_end.slice(0, 5),
-          active_days: (data.active_days as string[]) ?? [],
-          next_scheduled_at: data.next_scheduled_at,
-        });
-      }
-    }
-    setSavingS(false);
-    if (res.error) alert("Errore: " + res.error.message);
-    else alert("Configurazione notifiche salvata.");
-  };
+
+
 
   if (loading) {
     return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-secondary" /></div>;
