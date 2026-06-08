@@ -208,7 +208,11 @@ Deno.serve(async (req) => {
       onesignal_response: { http_status: osStatus, body: osJson, source: "scheduled" },
     });
 
-    const next = calculateNextSlot(activeDays, winStart, winEnd, now);
+    const nowParts = getRomeParts(now);
+    const todayYMD = success
+      ? `${nowParts.year}-${String(nowParts.month).padStart(2, "0")}-${String(nowParts.day).padStart(2, "0")}`
+      : undefined;
+    const next = calculateNextSlot(activeDays, winStart, winEnd, now, todayYMD);
     const update: Record<string, string | null> = {
       next_scheduled_at: next ? next.toISOString() : null,
     };
