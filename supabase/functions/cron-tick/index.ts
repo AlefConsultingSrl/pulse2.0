@@ -212,7 +212,11 @@ Deno.serve(async (req) => {
     const todayYMD = success
       ? `${nowParts.year}-${String(nowParts.month).padStart(2, "0")}-${String(nowParts.day).padStart(2, "0")}`
       : undefined;
-    const next = calculateNextSlot(activeDays, winStart, winEnd, now, todayYMD);
+    const sentAfter = (sentThisWeek ?? 0) + (success ? 1 : 0);
+    const fromDate = sentAfter >= quota
+      ? new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000)
+      : now;
+    const next = calculateNextSlot(activeDays, winStart, winEnd, fromDate, todayYMD);
     const update: Record<string, string | null> = {
       next_scheduled_at: next ? next.toISOString() : null,
     };
