@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors,
   type DragEndEvent,
@@ -22,24 +22,8 @@ export const Route = createFileRoute("/admin/setup")({
   component: SetupPage,
 });
 
-type Schedule = {
-  id: string;
-  frequency_per_week: number;
-  time_window_start: string;
-  time_window_end: string;
-  active_days: string[];
-  next_scheduled_at: string | null;
-};
 
-const DAYS = [
-  { id: "monday", label: "Lun" },
-  { id: "tuesday", label: "Mar" },
-  { id: "wednesday", label: "Mer" },
-  { id: "thursday", label: "Gio" },
-  { id: "friday", label: "Ven" },
-  { id: "saturday", label: "Sab" },
-  { id: "sunday", label: "Dom" },
-] as const;
+
 
 function SetupPage() {
   const [loading, setLoading] = useState(true);
@@ -50,32 +34,20 @@ function SetupPage() {
   const [creating, setCreating] = useState(false);
   const [savingQ, setSavingQ] = useState(false);
 
-  const [schedule, setSchedule] = useState<Schedule | null>(null);
-  const [notifMessage, setNotifMessage] = useState("È il momento del tuo check-in Pulse 📋 Ci vogliono 2 minuti.");
-  const [savingS, setSavingS] = useState(false);
-
   useEffect(() => {
     let cancel = false;
     (async () => {
-      const [qRes, sRes] = await Promise.all([
-        supabase.from("questionnaires").select("id, name, questions").eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-        supabase.from("notification_schedule").select("*").order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      ]);
+      const qRes = await supabase.from("questionnaires")
+        .select("id, name, questions")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
       if (cancel) return;
       if (qRes.data) {
         setQuestionnaireId(qRes.data.id);
         setQuestionnaireName(qRes.data.name);
         setQuestions((qRes.data.questions as unknown as Question[]) ?? []);
-      }
-      if (sRes.data) {
-        setSchedule({
-          id: sRes.data.id,
-          frequency_per_week: sRes.data.frequency_per_week,
-          time_window_start: sRes.data.time_window_start.slice(0, 5),
-          time_window_end: sRes.data.time_window_end.slice(0, 5),
-          active_days: (sRes.data.active_days as string[]) ?? [],
-          next_scheduled_at: sRes.data.next_scheduled_at,
-        });
       }
       setLoading(false);
     })();
