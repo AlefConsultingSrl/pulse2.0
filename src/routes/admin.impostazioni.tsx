@@ -174,10 +174,11 @@ function ImpostazioniPage() {
   };
 
   const sendTestNow = async () => {
+    if (!notifMessage.trim()) { alert("Il testo della notifica non può essere vuoto."); return; }
     if (!confirm("Inviare subito una notifica push a tutti gli iscritti?")) return;
     setSendingNow(true);
     const { error } = await supabase.functions.invoke("send-notifications", {
-      body: { message: "🔔 Test notifica Pulse" },
+      body: { message: notifMessage.trim(), title: notifTitle?.trim() || undefined },
     });
     setSendingNow(false);
     if (error) { alert("Errore: " + error.message); return; }
