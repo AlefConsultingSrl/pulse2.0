@@ -117,6 +117,7 @@ function ImpostazioniPage() {
     const { count } = await supabase.from("notification_log")
       .select("*", { count: "exact", head: true })
       .eq("status", "success")
+      .eq("onesignal_response->>source", "scheduled")
       .gte("sent_at", weekStart.toISOString());
     setSentThisWeek(count ?? 0);
 
