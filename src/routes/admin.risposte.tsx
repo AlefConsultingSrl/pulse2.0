@@ -129,6 +129,18 @@ function RispostePage() {
     return rows.filter((r) => ymRome(r.submitted_at) === analysisScope);
   }, [rows, analysisScope]);
 
+  const prevMonthScope = useMemo(() => {
+    if (analysisScope === "all") return null;
+    const [y, m] = analysisScope.split("-").map(Number);
+    const d = new Date(Date.UTC(y, m - 2, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  }, [analysisScope]);
+
+  const prevAnalysisRows = useMemo(() => {
+    if (!prevMonthScope) return null;
+    return rows.filter((r) => ymRome(r.submitted_at) === prevMonthScope);
+  }, [rows, prevMonthScope]);
+
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
