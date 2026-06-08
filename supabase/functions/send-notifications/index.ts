@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
       },
       body: JSON.stringify({
         app_id: appId,
-        included_segments: ["Subscribed Users"],
+        included_segments: ["Active Subscriptions"],
         headings: { en: title, it: title },
         contents: { en: message, it: message },
       }),
