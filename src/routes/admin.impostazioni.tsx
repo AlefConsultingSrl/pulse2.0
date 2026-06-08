@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import {
   Loader2, Save, Send, Trash2, AlertTriangle, BellRing, KeyRound,
-  Info, RefreshCw, Clock, CheckCircle2, XCircle, Power,
+  Info, RefreshCw, Clock, CheckCircle2, XCircle, Power, CalendarDays,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
