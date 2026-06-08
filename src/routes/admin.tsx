@@ -4,6 +4,7 @@ import { ensureAdminSession, touchAdminActivity } from "@/lib/admin-session";
 import { AdminShell } from "@/components/admin/AdminShell";
 
 export const Route = createFileRoute("/admin")({
+  ssr: false,
   beforeLoad: async ({ location }) => {
     if (location.pathname === "/admin/login") return;
     const ok = await ensureAdminSession();
