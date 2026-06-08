@@ -3,13 +3,17 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell, Legend,
 } from "recharts";
-import { Loader2, Download, FileSpreadsheet, ChevronUp, ChevronDown, Search, ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
+import { Loader2, Download, FileSpreadsheet, ChevronUp, ChevronDown, Search, Trash2, CalendarRange } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Answer, Question } from "@/lib/questionnaire-types";
 import { mean, median, stdDev, countBy } from "@/lib/stats";
 import { buildExportRows, downloadCSV, downloadXLSX } from "@/lib/export";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/risposte")({
@@ -21,11 +25,11 @@ type Row = { id: string; user_code: string; submitted_at: string; answers: Answe
 
 const PIE_COLORS = ["#1f4f5e", "#7da33b", "#d4a73e", "#5a8a99", "#a3c470", "#e6c067", "#3d6f7d", "#b8d188"];
 const TZ = "Europe/Rome";
+const MONTH_NAMES = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
 
-function ymdRome(d: Date | string): string {
+function ymRome(d: Date | string): string {
   const date = typeof d === "string" ? new Date(d) : d;
-  // sv-SE locale gives YYYY-MM-DD
-  return date.toLocaleDateString("sv-SE", { timeZone: TZ });
+  return date.toLocaleDateString("sv-SE", { timeZone: TZ }).slice(0, 7); // YYYY-MM
 }
 
 function RispostePage() {
@@ -40,6 +44,13 @@ function RispostePage() {
   const [sortAsc, setSortAsc] = useState(false);
   const [page, setPage] = useState(1);
   const PAGE = 20;
+
+  // Analysis month filter: "all" or YYYY-MM
+  const [analysisScope, setAnalysisScope] = useState<string>("all");
+
+  // Delete confirmation
+  const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     let cancel = false;
@@ -106,6 +117,32 @@ function RispostePage() {
     await downloadXLSX(`pulse-risposte-${todayStamp()}.xlsx`, header, data);
   };
 
+  // Available months for the analysis selector (descending)
+  const availableMonths = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of rows) set.add(ymRome(r.submitted_at));
+    return Array.from(set).sort().reverse();
+  }, [rows]);
+
+  const analysisRows = useMemo(() => {
+    if (analysisScope === "all") return rows;
+    return rows.filter((r) => ymRome(r.submitted_at) === analysisScope);
+  }, [rows, analysisScope]);
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    const { error } = await supabase.from("feedback_responses").delete().eq("id", deleteTarget.id);
+    setDeleting(false);
+    if (error) {
+      toast.error("Errore nell'eliminazione: " + error.message);
+      return;
+    }
+    setRows((prev) => prev.filter((r) => r.id !== deleteTarget.id));
+    toast.success("Risposta eliminata");
+    setDeleteTarget(null);
+  };
+
   if (loading) return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-secondary" /></div>;
 
   return (
@@ -125,16 +162,11 @@ function RispostePage() {
         </div>
       </div>
 
-      <Tabs defaultValue="calendar" className="space-y-6">
+      <Tabs defaultValue="table" className="space-y-6">
         <TabsList>
-          <TabsTrigger value="calendar">Calendario</TabsTrigger>
           <TabsTrigger value="table">Tabella</TabsTrigger>
           <TabsTrigger value="analysis">Analisi</TabsTrigger>
         </TabsList>
-
-        <TabsContent value="calendar" className="space-y-4">
-          <CalendarView rows={rows} questions={questions} />
-        </TabsContent>
 
         <TabsContent value="table" className="space-y-6">
           <p className="text-sm text-muted-foreground">{filtered.length} risultati filtrati</p>
@@ -171,18 +203,19 @@ function RispostePage() {
                   {questions.map((q) => (
                     <Th key={q.id} label={truncate(q.text, 30)} k={q.id} sortKey={sortKey} sortAsc={sortAsc} onSort={toggleSort} />
                   ))}
+                  <th className="px-3 py-2.5 text-right">Azioni</th>
                 </tr>
               </thead>
               <tbody>
                 {paged.length === 0 ? (
-                  <tr><td colSpan={3 + questions.length} className="px-3 py-10 text-center text-muted-foreground">Nessuna risposta.</td></tr>
+                  <tr><td colSpan={4 + questions.length} className="px-3 py-10 text-center text-muted-foreground">Nessuna risposta.</td></tr>
                 ) : paged.map((r) => {
                   const dt = new Date(r.submitted_at);
                   return (
                     <tr key={r.id} className="border-t border-border hover:bg-muted/30">
                       <td className="px-3 py-2.5 font-mono text-xs">{r.user_code}</td>
-                      <td className="px-3 py-2.5">{dt.toLocaleDateString("it-IT")}</td>
-                      <td className="px-3 py-2.5 text-muted-foreground">{dt.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}</td>
+                      <td className="px-3 py-2.5">{dt.toLocaleDateString("it-IT", { timeZone: TZ })}</td>
+                      <td className="px-3 py-2.5 text-muted-foreground">{dt.toLocaleTimeString("it-IT", { timeZone: TZ, hour: "2-digit", minute: "2-digit" })}</td>
                       {questions.map((q) => {
                         const a = r.answers.find((x) => x.questionId === q.id);
                         return (
@@ -191,6 +224,15 @@ function RispostePage() {
                           </td>
                         );
                       })}
+                      <td className="px-3 py-2.5 text-right">
+                        <button
+                          onClick={() => setDeleteTarget(r)}
+                          className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors"
+                          aria-label="Elimina risposta"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -210,229 +252,126 @@ function RispostePage() {
           </div>
         </TabsContent>
 
-        <TabsContent value="analysis" className="space-y-4">
-          <h3 className="font-serif text-xl text-foreground">Analisi statistica</h3>
-          {questions.map((q) => <Analysis key={q.id} q={q} rows={filtered} />)}
+        <TabsContent value="analysis" className="space-y-5">
+          <MonthSelector
+            months={availableMonths}
+            value={analysisScope}
+            onChange={setAnalysisScope}
+            counts={rows}
+          />
+
+          <div className="flex items-baseline justify-between">
+            <h3 className="font-serif text-xl text-foreground">
+              {analysisScope === "all" ? "Tutti i sondaggi" : monthLabel(analysisScope)}
+            </h3>
+            <span className="text-sm text-muted-foreground">{analysisRows.length} risposte</span>
+          </div>
+
+          {analysisRows.length === 0 ? (
+            <div className="rounded-xl border border-border bg-card p-10 text-center text-sm text-muted-foreground">
+              Nessuna risposta in questo periodo.
+            </div>
+          ) : (
+            questions.map((q) => <Analysis key={q.id} q={q} rows={analysisRows} />)
+          )}
         </TabsContent>
       </Tabs>
+
+      {/* Delete confirmation dialog */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Eliminare questa risposta?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget && (
+                <>
+                  Stai per eliminare la risposta di <span className="font-mono">{deleteTarget.user_code}</span> del{" "}
+                  {new Date(deleteTarget.submitted_at).toLocaleString("it-IT", { timeZone: TZ })}.
+                  L'azione è irreversibile.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Annulla</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); confirmDelete(); }}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? "Elimino…" : "Elimina"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
 
-/* ---------------- Calendar view ---------------- */
+/* ---------------- Month selector ---------------- */
 
-const MONTH_NAMES = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
-const WEEKDAY_NAMES = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
-
-function CalendarView({ rows, questions }: { rows: Row[]; questions: Question[] }) {
-  const [month, setMonth] = useState(() => {
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), 1);
-  });
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
-
-  // Group rows by YYYY-MM-DD in Rome timezone
-  const byDay = useMemo(() => {
-    const m = new Map<string, Row[]>();
-    for (const r of rows) {
-      const k = ymdRome(r.submitted_at);
-      const arr = m.get(k);
-      if (arr) arr.push(r);
-      else m.set(k, [r]);
+function MonthSelector({
+  months, value, onChange, counts,
+}: { months: string[]; value: string; onChange: (v: string) => void; counts: Row[] }) {
+  const countByMonth = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of counts) {
+      const k = ymRome(r.submitted_at);
+      m.set(k, (m.get(k) ?? 0) + 1);
     }
     return m;
-  }, [rows]);
-
-  const year = month.getFullYear();
-  const monthIdx = month.getMonth();
-
-  // Build grid: first day of month, weekday (Mon=0..Sun=6)
-  const firstDay = new Date(year, monthIdx, 1);
-  const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
-  const startWeekday = (firstDay.getDay() + 6) % 7; // shift Sun=0 -> 6
-  const cells: Array<{ date: Date | null; key: string }> = [];
-  for (let i = 0; i < startWeekday; i++) cells.push({ date: null, key: `e${i}` });
-  for (let d = 1; d <= daysInMonth; d++) {
-    const dt = new Date(year, monthIdx, d);
-    cells.push({ date: dt, key: ymdRome(dt) });
-  }
-  while (cells.length % 7 !== 0) cells.push({ date: null, key: `t${cells.length}` });
-
-  // Month summary
-  const monthRows = useMemo(() => {
-    return rows.filter((r) => {
-      const d = new Date(r.submitted_at);
-      const k = ymdRome(d);
-      const [yy, mm] = k.split("-").map(Number);
-      return yy === year && mm === monthIdx + 1;
-    });
-  }, [rows, year, monthIdx]);
-  const monthUniqueUsers = useMemo(() => new Set(monthRows.map((r) => r.user_code)).size, [monthRows]);
-
-  const todayKey = ymdRome(new Date());
-
-  const goPrev = () => setMonth(new Date(year, monthIdx - 1, 1));
-  const goNext = () => setMonth(new Date(year, monthIdx + 1, 1));
-  const goToday = () => {
-    const d = new Date();
-    setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
-  };
-
-  const selectedRows = selectedDay ? (byDay.get(selectedDay) ?? []) : [];
-
-  // Max count for visual intensity scaling
-  const maxCount = useMemo(() => {
-    let max = 0;
-    for (const r of monthRows) {
-      const k = ymdRome(r.submitted_at);
-      const c = byDay.get(k)?.length ?? 0;
-      if (c > max) max = c;
-    }
-    return max;
-  }, [monthRows, byDay]);
+  }, [counts]);
 
   return (
-    <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
-      {/* Header */}
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <button onClick={goPrev} className="rounded-md border border-border bg-background p-2 hover:bg-muted" aria-label="Mese precedente">
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button onClick={goNext} className="rounded-md border border-border bg-background p-2 hover:bg-muted" aria-label="Mese successivo">
-            <ChevronRight className="h-4 w-4" />
-          </button>
-          <button onClick={goToday} className="ml-1 inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-xs hover:bg-muted">
-            <CalendarDays className="h-3.5 w-3.5" /> Oggi
-          </button>
-        </div>
-        <h3 className="font-serif text-xl text-foreground">
-          {MONTH_NAMES[monthIdx]} {year}
-        </h3>
-        <div className="text-xs text-muted-foreground">
-          {monthRows.length} risposte · {monthUniqueUsers} utenti
-        </div>
+    <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
+      <div className="mb-3 flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
+        <CalendarRange className="h-3.5 w-3.5" />
+        Periodo
       </div>
-
-      {/* Weekday header */}
-      <div className="grid grid-cols-7 gap-1 text-center text-[11px] uppercase tracking-wider text-muted-foreground">
-        {WEEKDAY_NAMES.map((w) => <div key={w} className="py-1">{w}</div>)}
+      <div className="flex flex-wrap gap-2">
+        <MonthChip
+          active={value === "all"}
+          onClick={() => onChange("all")}
+          label="Tutti i sondaggi"
+          count={counts.length}
+        />
+        {months.map((m) => (
+          <MonthChip
+            key={m}
+            active={value === m}
+            onClick={() => onChange(m)}
+            label={monthLabel(m)}
+            count={countByMonth.get(m) ?? 0}
+          />
+        ))}
       </div>
-
-      {/* Grid */}
-      <div className="mt-1 grid grid-cols-7 gap-1">
-        {cells.map((c) => {
-          if (!c.date) return <div key={c.key} className="aspect-square rounded-md bg-muted/20" />;
-          const count = byDay.get(c.key)?.length ?? 0;
-          const isToday = c.key === todayKey;
-          const isSelected = c.key === selectedDay;
-          const intensity = maxCount > 0 ? count / maxCount : 0;
-          const hasResponses = count > 0;
-          return (
-            <button
-              key={c.key}
-              onClick={() => {
-                if (!hasResponses) return;
-                setSelectedDay(c.key);
-                setSheetOpen(true);
-              }}
-              disabled={!hasResponses}
-              className={cn(
-                "group relative flex aspect-square flex-col items-center justify-center rounded-md border text-sm transition-colors",
-                hasResponses
-                  ? "border-secondary/30 hover:border-secondary hover:bg-secondary/10 cursor-pointer"
-                  : "border-border/50 text-muted-foreground/60 cursor-default",
-                isSelected && "ring-2 ring-secondary",
-                isToday && "border-primary/60",
-              )}
-              style={hasResponses ? { backgroundColor: `color-mix(in oklab, var(--color-secondary) ${Math.round(8 + intensity * 22)}%, transparent)` } : undefined}
-              aria-label={`${c.date.getDate()} · ${count} risposte`}
-            >
-              <span className={cn("font-medium", isToday && "text-primary")}>{c.date.getDate()}</span>
-              {hasResponses && (
-                <span className="absolute bottom-1 right-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-secondary px-1 text-[10px] font-semibold leading-none text-secondary-foreground">
-                  {count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <p className="mt-4 text-xs text-muted-foreground">
-        Clicca su un giorno con risposte per vedere il dettaglio.
-      </p>
-
-      {/* Sheet detail */}
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
-          <SheetHeader>
-            <SheetTitle className="font-serif text-xl">
-              {selectedDay ? formatDayLong(selectedDay) : ""}
-            </SheetTitle>
-            <p className="text-sm text-muted-foreground">
-              {selectedRows.length} {selectedRows.length === 1 ? "risposta" : "risposte"}
-            </p>
-          </SheetHeader>
-          <div className="mt-5 space-y-3">
-            {selectedRows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nessuna risposta in questo giorno.</p>
-            ) : (
-              [...selectedRows]
-                .sort((a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime())
-                .map((r) => <SubmissionCard key={r.id} row={r} questions={questions} />)
-            )}
-          </div>
-        </SheetContent>
-      </Sheet>
     </div>
   );
 }
 
-function SubmissionCard({ row, questions }: { row: Row; questions: Question[] }) {
-  const [expanded, setExpanded] = useState(false);
-  const dt = new Date(row.submitted_at);
-  const time = dt.toLocaleTimeString("it-IT", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
-
-  // Preview: first scale/closed value
-  const previewAnswer = row.answers.find((a) => a.type === "scale" || a.type === "closed");
-  const previewQ = previewAnswer ? questions.find((q) => q.id === previewAnswer.questionId) : null;
-
+function MonthChip({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count: number }) {
   return (
-    <div className="rounded-lg border border-border bg-background p-3">
-      <button onClick={() => setExpanded((v) => !v)} className="flex w-full items-start justify-between gap-3 text-left">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs text-foreground">{row.user_code}</span>
-            <span className="text-xs text-muted-foreground">· {time}</span>
-          </div>
-          {previewAnswer && previewQ && (
-            <p className="mt-1 truncate text-xs text-muted-foreground">
-              {truncate(previewQ.text, 40)}: <span className="text-foreground">{String(previewAnswer.value ?? "—")}</span>
-            </p>
-          )}
-        </div>
-        {expanded ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
-      </button>
-      {expanded && (
-        <ul className="mt-3 space-y-2 border-t border-border pt-3">
-          {row.answers.map((a, i) => (
-            <li key={`${a.questionId}-${i}`} className="text-sm">
-              <p className="text-xs text-muted-foreground">{a.questionText}</p>
-              <p className="mt-0.5 text-foreground">{a.value ?? <span className="text-muted-foreground">—</span>}</p>
-            </li>
-          ))}
-        </ul>
+    <button
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors",
+        active
+          ? "border-secondary bg-secondary text-secondary-foreground"
+          : "border-border bg-background text-foreground hover:bg-muted",
       )}
-    </div>
+    >
+      <span>{label}</span>
+      <span className={cn(
+        "inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-semibold",
+        active ? "bg-secondary-foreground/20 text-secondary-foreground" : "bg-muted text-muted-foreground",
+      )}>{count}</span>
+    </button>
   );
 }
 
-function formatDayLong(ymd: string): string {
-  const [y, m, d] = ymd.split("-").map(Number);
-  const date = new Date(y, m - 1, d);
-  return date.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+function monthLabel(ym: string): string {
+  const [y, m] = ym.split("-").map(Number);
+  return `${MONTH_NAMES[m - 1]} ${y}`;
 }
 
 /* ---------------- existing helpers ---------------- */
