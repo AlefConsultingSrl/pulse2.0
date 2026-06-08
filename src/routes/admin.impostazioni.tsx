@@ -21,6 +21,18 @@ type LogRow = {
   onesignal_response: unknown;
 };
 
+type DayKey = "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+const DAY_LABELS: { key: DayKey; short: string }[] = [
+  { key: "monday", short: "Lun" },
+  { key: "tuesday", short: "Mar" },
+  { key: "wednesday", short: "Mer" },
+  { key: "thursday", short: "Gio" },
+  { key: "friday", short: "Ven" },
+  { key: "saturday", short: "Sab" },
+  { key: "sunday", short: "Dom" },
+];
+
+
 function ImpostazioniPage() {
   const [loading, setLoading] = useState(true);
   const [appId, setAppId] = useState("");
