@@ -23,6 +23,7 @@ function ProfiloPage() {
 
   // Push state
   const [pushAvailable, setPushAvailable] = useState(false);
+  const [pushReason, setPushReason] = useState<InitReason | null>(null);
   const [pushChecking, setPushChecking] = useState(true);
   const [pushOn, setPushOn] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
@@ -31,9 +32,10 @@ function ProfiloPage() {
     setCode(getUserCode());
     setAlias(getUserAlias());
     (async () => {
-      const ok = await initOneSignal();
-      setPushAvailable(ok);
-      if (ok) setPushOn(await isPushOptedIn());
+      const res = await initOneSignal();
+      setPushAvailable(res.ok);
+      setPushReason(res.ok ? null : res.reason ?? 'init_error');
+      if (res.ok) setPushOn(await isPushOptedIn());
       setPushChecking(false);
     })();
   }, []);
