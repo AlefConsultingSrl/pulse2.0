@@ -141,6 +141,7 @@ Deno.serve(async (req) => {
       .from("notification_log")
       .select("*", { count: "exact", head: true })
       .eq("status", "success")
+      .eq("onesignal_response->>source", "scheduled")
       .gte("sent_at", weekStart.toISOString());
     if (cntErr) throw cntErr;
 
@@ -202,7 +203,7 @@ Deno.serve(async (req) => {
     const success = osStatus === 200;
     await supabase.from("notification_log").insert({
       status: success ? "success" : "failed",
-      onesignal_response: { http_status: osStatus, body: osJson },
+      onesignal_response: { http_status: osStatus, body: osJson, source: "scheduled" },
     });
 
     const next = calculateNextSlot(activeDays, winStart, winEnd, now);

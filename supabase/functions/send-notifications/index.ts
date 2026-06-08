@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
     // Logga sempre in notification_log.
     await supabase.from("notification_log").insert({
       status: success ? "success" : "failed",
-      onesignal_response: { http_status: res.status, body: json, manual: true },
+      onesignal_response: { http_status: res.status, body: json, manual: true, source: "manual" },
     });
 
     if (!success) {
