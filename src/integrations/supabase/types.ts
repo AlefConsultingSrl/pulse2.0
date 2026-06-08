@@ -75,6 +75,8 @@ export type Database = {
           id: string
           last_sent_at: string | null
           next_scheduled_at: string | null
+          notification_message: string
+          notification_title: string
           time_window_end: string
           time_window_start: string
         }
@@ -85,6 +87,8 @@ export type Database = {
           id?: string
           last_sent_at?: string | null
           next_scheduled_at?: string | null
+          notification_message?: string
+          notification_title?: string
           time_window_end?: string
           time_window_start?: string
         }
@@ -95,6 +99,8 @@ export type Database = {
           id?: string
           last_sent_at?: string | null
           next_scheduled_at?: string | null
+          notification_message?: string
+          notification_title?: string
           time_window_end?: string
           time_window_start?: string
         }
