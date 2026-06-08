@@ -299,6 +299,112 @@ function ImpostazioniPage() {
         </p>
       </section>
 
+      {/* Pianificazione */}
+      <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
+        <div className="mb-4 flex items-center gap-2">
+          <CalendarDays className="h-4 w-4 text-secondary" />
+          <h3 className="font-serif text-xl text-foreground">Pianificazione notifiche</h3>
+        </div>
+
+        <div className="space-y-5">
+          {/* Frequenza */}
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">
+              Quante volte a settimana?
+            </label>
+            <div className="mt-2 flex items-center gap-3">
+              <input
+                type="number" min={1} max={7} value={freqEdit}
+                onChange={(e) => setFreqEdit(Math.max(1, Math.min(7, Number(e.target.value) || 1)))}
+                className="w-20 rounded-md border border-input bg-background px-3 py-2 text-sm"
+              />
+              <span className="text-sm text-muted-foreground">notifiche/settimana (1–7)</span>
+            </div>
+          </div>
+
+          {/* Giorni */}
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">
+              Giorni abilitati
+            </label>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {DAY_LABELS.map(({ key, short }) => {
+                const on = days[key];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setDays((d) => ({ ...d, [key]: !d[key] }))}
+                    className={`min-w-[56px] rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
+                      on
+                        ? "border-secondary bg-secondary text-secondary-foreground"
+                        : "border-border bg-card text-muted-foreground hover:bg-muted"
+                    }`}
+                    aria-pressed={on}
+                  >
+                    {short}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Finestra oraria */}
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">
+              Finestra oraria
+            </label>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">dalle</span>
+                <input type="time" value={winStart} onChange={(e) => setWinStart(e.target.value)}
+                  className="rounded-md border border-input bg-background px-3 py-2 text-sm" />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">alle</span>
+                <input type="time" value={winEnd} onChange={(e) => setWinEnd(e.target.value)}
+                  className="rounded-md border border-input bg-background px-3 py-2 text-sm" />
+              </div>
+            </div>
+          </div>
+
+          {/* Testo notifica */}
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">
+              Titolo notifica push
+            </label>
+            <input
+              value={notifTitle}
+              onChange={(e) => setNotifTitle(e.target.value)}
+              maxLength={60}
+              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">
+              Testo notifica push
+            </label>
+            <textarea
+              value={notifMessage}
+              onChange={(e) => setNotifMessage(e.target.value)}
+              maxLength={300}
+              rows={3}
+              placeholder="Es. È il momento del tuo check-in Pulse 📋"
+              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            />
+            <p className="mt-1 text-xs text-muted-foreground">{notifMessage.length}/300 caratteri</p>
+          </div>
+
+          <div className="flex justify-end">
+            <button onClick={saveSchedule} disabled={savingSchedule}
+              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+              {savingSchedule ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              Salva pianificazione
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* Log notifiche */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
         <div className="mb-4 flex items-center gap-2">
