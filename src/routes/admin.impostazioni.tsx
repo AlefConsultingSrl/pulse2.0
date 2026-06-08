@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import {
   Loader2, Save, Send, Trash2, AlertTriangle, BellRing, KeyRound,
-  Info, RefreshCw, Clock, CheckCircle2, XCircle, Power,
+  Info, RefreshCw, Clock, CheckCircle2, XCircle, Power, CalendarDays,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -20,6 +20,18 @@ type LogRow = {
   status: "success" | "failed";
   onesignal_response: unknown;
 };
+
+type DayKey = "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+const DAY_LABELS: { key: DayKey; short: string }[] = [
+  { key: "monday", short: "Lun" },
+  { key: "tuesday", short: "Mar" },
+  { key: "wednesday", short: "Mer" },
+  { key: "thursday", short: "Gio" },
+  { key: "friday", short: "Ven" },
+  { key: "saturday", short: "Sab" },
+  { key: "sunday", short: "Dom" },
+];
+
 
 function ImpostazioniPage() {
   const [loading, setLoading] = useState(true);
@@ -44,10 +56,23 @@ function ImpostazioniPage() {
   const [cronActive, setCronActive] = useState<boolean | null>(null);
   const [togglingCron, setTogglingCron] = useState(false);
 
+  // Editor pianificazione
+  const [scheduleId, setScheduleId] = useState<string | null>(null);
+  const [freqEdit, setFreqEdit] = useState<number>(2);
+  const [days, setDays] = useState<Record<DayKey, boolean>>({
+    monday: true, tuesday: true, wednesday: true, thursday: true,
+    friday: true, saturday: false, sunday: false,
+  });
+  const [winStart, setWinStart] = useState("09:00");
+  const [winEnd, setWinEnd] = useState("18:00");
+  const [notifTitle, setNotifTitle] = useState("Pulse");
+  const [notifMessage, setNotifMessage] = useState("");
+  const [savingSchedule, setSavingSchedule] = useState(false);
+
   const refreshSchedule = useCallback(async () => {
     const [sRes, logRes, cronRes] = await Promise.all([
       supabase.from("notification_schedule")
-        .select("last_sent_at, next_scheduled_at, frequency_per_week")
+        .select("id, last_sent_at, next_scheduled_at, frequency_per_week, active_days, time_window_start, time_window_end, notification_title, notification_message")
         .order("created_at", { ascending: false }).limit(1).maybeSingle(),
       supabase.from("notification_log")
         .select("id, sent_at, status, onesignal_response")
@@ -57,10 +82,30 @@ function ImpostazioniPage() {
         () => ({ data: null, error: { message: "rpc_unavailable" } }),
       ),
     ]);
-    setLastSent(sRes.data?.last_sent_at ?? null);
-    setNextScheduled(sRes.data?.next_scheduled_at ?? null);
-    setFrequency(sRes.data?.frequency_per_week ?? 0);
+    const s = sRes.data as Record<string, unknown> | null;
+    setLastSent((s?.last_sent_at as string) ?? null);
+    setNextScheduled((s?.next_scheduled_at as string) ?? null);
+    setFrequency((s?.frequency_per_week as number) ?? 0);
     setLogs((logRes.data ?? []) as LogRow[]);
+
+    if (s) {
+      setScheduleId(s.id as string);
+      setFreqEdit((s.frequency_per_week as number) ?? 2);
+      const activeArr = (s.active_days as string[]) ?? [];
+      setDays({
+        monday: activeArr.includes("monday"),
+        tuesday: activeArr.includes("tuesday"),
+        wednesday: activeArr.includes("wednesday"),
+        thursday: activeArr.includes("thursday"),
+        friday: activeArr.includes("friday"),
+        saturday: activeArr.includes("saturday"),
+        sunday: activeArr.includes("sunday"),
+      });
+      setWinStart(((s.time_window_start as string) ?? "09:00:00").slice(0, 5));
+      setWinEnd(((s.time_window_end as string) ?? "18:00:00").slice(0, 5));
+      setNotifTitle((s.notification_title as string) ?? "Pulse");
+      setNotifMessage((s.notification_message as string) ?? "");
+    }
 
     // Conta success di questa settimana (lunedì 00:00 UTC).
     const now = new Date();
@@ -75,13 +120,9 @@ function ImpostazioniPage() {
       .gte("sent_at", weekStart.toISOString());
     setSentThisWeek(count ?? 0);
 
-    // Stato cron via RPC; se RPC non esiste, assume sconosciuto.
     const cronData = (cronRes as { data: unknown }).data;
-    if (typeof cronData === "boolean") {
-      setCronActive(cronData);
-    } else {
-      setCronActive(null);
-    }
+    if (typeof cronData === "boolean") setCronActive(cronData);
+    else setCronActive(null);
   }, []);
 
   useEffect(() => {
@@ -167,6 +208,32 @@ function ImpostazioniPage() {
     await refreshSchedule();
   };
 
+  const saveSchedule = async () => {
+    if (freqEdit < 1 || freqEdit > 7) { alert("La frequenza deve essere tra 1 e 7."); return; }
+    const activeDays = (Object.keys(days) as DayKey[]).filter((k) => days[k]);
+    if (activeDays.length === 0) { alert("Seleziona almeno un giorno."); return; }
+    if (winStart >= winEnd) { alert("L'orario di inizio deve essere prima di quello di fine."); return; }
+    if (!notifMessage.trim()) { alert("Il testo della notifica non può essere vuoto."); return; }
+    setSavingSchedule(true);
+    const payload = {
+      frequency_per_week: freqEdit,
+      active_days: activeDays,
+      time_window_start: winStart + ":00",
+      time_window_end: winEnd + ":00",
+      notification_title: notifTitle.trim() || "Pulse",
+      notification_message: notifMessage.trim(),
+      next_scheduled_at: null, // forza ricalcolo al prossimo tick
+    };
+    const res = scheduleId
+      ? await supabase.from("notification_schedule").update(payload).eq("id", scheduleId)
+      : await supabase.from("notification_schedule").insert(payload);
+    setSavingSchedule(false);
+    if (res.error) { alert("Errore: " + res.error.message); return; }
+    await refreshSchedule();
+    alert("Pianificazione salvata. La prossima notifica verrà ricalcolata al prossimo tick.");
+  };
+
+
   const resetData = async () => {
     if (resetText !== "ELIMINA") { alert('Devi digitare esattamente "ELIMINA".'); return; }
     if (!confirm("ULTIMA CONFERMA: cancellare TUTTI i feedback, i log notifiche e azzerare lo stato delle notifiche?")) return;
@@ -230,6 +297,112 @@ function ImpostazioniPage() {
         <p className="mt-3 text-xs text-muted-foreground">
           Ultima notifica inviata: {fmt(lastSent)}
         </p>
+      </section>
+
+      {/* Pianificazione */}
+      <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
+        <div className="mb-4 flex items-center gap-2">
+          <CalendarDays className="h-4 w-4 text-secondary" />
+          <h3 className="font-serif text-xl text-foreground">Pianificazione notifiche</h3>
+        </div>
+
+        <div className="space-y-5">
+          {/* Frequenza */}
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">
+              Quante volte a settimana?
+            </label>
+            <div className="mt-2 flex items-center gap-3">
+              <input
+                type="number" min={1} max={7} value={freqEdit}
+                onChange={(e) => setFreqEdit(Math.max(1, Math.min(7, Number(e.target.value) || 1)))}
+                className="w-20 rounded-md border border-input bg-background px-3 py-2 text-sm"
+              />
+              <span className="text-sm text-muted-foreground">notifiche/settimana (1–7)</span>
+            </div>
+          </div>
+
+          {/* Giorni */}
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">
+              Giorni abilitati
+            </label>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {DAY_LABELS.map(({ key, short }) => {
+                const on = days[key];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setDays((d) => ({ ...d, [key]: !d[key] }))}
+                    className={`min-w-[56px] rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
+                      on
+                        ? "border-secondary bg-secondary text-secondary-foreground"
+                        : "border-border bg-card text-muted-foreground hover:bg-muted"
+                    }`}
+                    aria-pressed={on}
+                  >
+                    {short}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Finestra oraria */}
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">
+              Finestra oraria
+            </label>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">dalle</span>
+                <input type="time" value={winStart} onChange={(e) => setWinStart(e.target.value)}
+                  className="rounded-md border border-input bg-background px-3 py-2 text-sm" />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">alle</span>
+                <input type="time" value={winEnd} onChange={(e) => setWinEnd(e.target.value)}
+                  className="rounded-md border border-input bg-background px-3 py-2 text-sm" />
+              </div>
+            </div>
+          </div>
+
+          {/* Testo notifica */}
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">
+              Titolo notifica push
+            </label>
+            <input
+              value={notifTitle}
+              onChange={(e) => setNotifTitle(e.target.value)}
+              maxLength={60}
+              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">
+              Testo notifica push
+            </label>
+            <textarea
+              value={notifMessage}
+              onChange={(e) => setNotifMessage(e.target.value)}
+              maxLength={300}
+              rows={3}
+              placeholder="Es. È il momento del tuo check-in Pulse 📋"
+              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            />
+            <p className="mt-1 text-xs text-muted-foreground">{notifMessage.length}/300 caratteri</p>
+          </div>
+
+          <div className="flex justify-end">
+            <button onClick={saveSchedule} disabled={savingSchedule}
+              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+              {savingSchedule ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              Salva pianificazione
+            </button>
+          </div>
+        </div>
       </section>
 
       {/* Log notifiche */}
