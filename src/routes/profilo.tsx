@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { User, Save, Check, Copy, Bell, BellOff, Loader2 } from "lucide-react";
 import { getUserAlias, getUserCode, setUserAlias } from "@/lib/user-identity";
-import { initOneSignal, isPushOptedIn, setPushOptIn } from "@/lib/onesignal";
+import { initOneSignal, isPushOptedIn, setPushOptIn, type InitReason } from "@/lib/onesignal";
 import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/profilo")({
