@@ -19,7 +19,10 @@ export function isAdminSessionExpired(): boolean {
 export async function ensureAdminSession(): Promise<boolean> {
   const { data } = await supabase.auth.getSession();
   if (!data.session) return false;
-  if (isAdminSessionExpired()) {
+  // Se non c'è ancora un timestamp di attività (es. prima visita in nuova tab),
+  // inizializzalo invece di sloggiare l'utente.
+  const hasActivity = typeof window !== 'undefined' && !!localStorage.getItem(LAST_ACTIVITY_KEY);
+  if (hasActivity && isAdminSessionExpired()) {
     await supabase.auth.signOut();
     return false;
   }
