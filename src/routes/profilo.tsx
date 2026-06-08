@@ -156,7 +156,11 @@ function ProfiloPage() {
             </div>
             {!pushChecking && !pushAvailable && (
               <p className="mt-2 text-xs text-muted-foreground">
-                Le notifiche non sono ancora configurate dall'amministratore.
+                {pushReason === 'no_config' && "Le notifiche non sono ancora configurate dall'amministratore."}
+                {pushReason === 'sdk_load_failed' && "Impossibile caricare il servizio notifiche. Controlla la connessione e riprova."}
+                {pushReason === 'init_error' && "Errore nell'inizializzazione delle notifiche. Prova a ricaricare la pagina."}
+                {pushReason === 'unsupported' && "Il tuo browser non supporta le notifiche push. Su iPhone installa l'app dalla home con 'Aggiungi a schermata Home'."}
+                {!pushReason && "Notifiche non disponibili su questo dispositivo."}
               </p>
             )}
           </div>
