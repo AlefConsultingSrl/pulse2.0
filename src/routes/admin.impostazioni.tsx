@@ -44,10 +44,23 @@ function ImpostazioniPage() {
   const [cronActive, setCronActive] = useState<boolean | null>(null);
   const [togglingCron, setTogglingCron] = useState(false);
 
+  // Editor pianificazione
+  const [scheduleId, setScheduleId] = useState<string | null>(null);
+  const [freqEdit, setFreqEdit] = useState<number>(2);
+  const [days, setDays] = useState<Record<DayKey, boolean>>({
+    monday: true, tuesday: true, wednesday: true, thursday: true,
+    friday: true, saturday: false, sunday: false,
+  });
+  const [winStart, setWinStart] = useState("09:00");
+  const [winEnd, setWinEnd] = useState("18:00");
+  const [notifTitle, setNotifTitle] = useState("Pulse");
+  const [notifMessage, setNotifMessage] = useState("");
+  const [savingSchedule, setSavingSchedule] = useState(false);
+
   const refreshSchedule = useCallback(async () => {
     const [sRes, logRes, cronRes] = await Promise.all([
       supabase.from("notification_schedule")
-        .select("last_sent_at, next_scheduled_at, frequency_per_week")
+        .select("id, last_sent_at, next_scheduled_at, frequency_per_week, active_days, time_window_start, time_window_end, notification_title, notification_message")
         .order("created_at", { ascending: false }).limit(1).maybeSingle(),
       supabase.from("notification_log")
         .select("id, sent_at, status, onesignal_response")
@@ -57,10 +70,30 @@ function ImpostazioniPage() {
         () => ({ data: null, error: { message: "rpc_unavailable" } }),
       ),
     ]);
-    setLastSent(sRes.data?.last_sent_at ?? null);
-    setNextScheduled(sRes.data?.next_scheduled_at ?? null);
-    setFrequency(sRes.data?.frequency_per_week ?? 0);
+    const s = sRes.data as Record<string, unknown> | null;
+    setLastSent((s?.last_sent_at as string) ?? null);
+    setNextScheduled((s?.next_scheduled_at as string) ?? null);
+    setFrequency((s?.frequency_per_week as number) ?? 0);
     setLogs((logRes.data ?? []) as LogRow[]);
+
+    if (s) {
+      setScheduleId(s.id as string);
+      setFreqEdit((s.frequency_per_week as number) ?? 2);
+      const activeArr = (s.active_days as string[]) ?? [];
+      setDays({
+        monday: activeArr.includes("monday"),
+        tuesday: activeArr.includes("tuesday"),
+        wednesday: activeArr.includes("wednesday"),
+        thursday: activeArr.includes("thursday"),
+        friday: activeArr.includes("friday"),
+        saturday: activeArr.includes("saturday"),
+        sunday: activeArr.includes("sunday"),
+      });
+      setWinStart(((s.time_window_start as string) ?? "09:00:00").slice(0, 5));
+      setWinEnd(((s.time_window_end as string) ?? "18:00:00").slice(0, 5));
+      setNotifTitle((s.notification_title as string) ?? "Pulse");
+      setNotifMessage((s.notification_message as string) ?? "");
+    }
 
     // Conta success di questa settimana (lunedì 00:00 UTC).
     const now = new Date();
@@ -75,13 +108,9 @@ function ImpostazioniPage() {
       .gte("sent_at", weekStart.toISOString());
     setSentThisWeek(count ?? 0);
 
-    // Stato cron via RPC; se RPC non esiste, assume sconosciuto.
     const cronData = (cronRes as { data: unknown }).data;
-    if (typeof cronData === "boolean") {
-      setCronActive(cronData);
-    } else {
-      setCronActive(null);
-    }
+    if (typeof cronData === "boolean") setCronActive(cronData);
+    else setCronActive(null);
   }, []);
 
   useEffect(() => {
