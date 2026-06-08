@@ -132,7 +132,7 @@ function RispostePage() {
   const prevMonthScope = useMemo(() => {
     if (analysisScope === "all") return null;
     const [y, m] = analysisScope.split("-").map(Number);
-    const d = new Date(Date.UTC(y, m, 1));
+    const d = new Date(Date.UTC(y, m - 2, 1));
     return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
   }, [analysisScope]);
 
