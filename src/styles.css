@@ -10,7 +10,7 @@
  * Tipografia: Cormorant Garamond (serif elegante) per titoli, Work Sans per UI
  */
 
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Work+Sans:wght@300;400;500;600&display=swap');
+/* Font caricati via <link> nel <head> (vedi src/routes/__root.tsx) */
 
 @theme inline {
   --font-serif: 'Cormorant Garamond', Georgia, serif;
