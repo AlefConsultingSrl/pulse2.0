@@ -284,7 +284,7 @@ function RispostePage() {
               Nessuna risposta in questo periodo.
             </div>
           ) : (
-            questions.map((q) => <Analysis key={q.id} q={q} rows={analysisRows} />)
+            questions.map((q) => <Analysis key={q.id} q={q} rows={analysisRows} prevRows={prevAnalysisRows} />)
           )}
         </TabsContent>
       </Tabs>
