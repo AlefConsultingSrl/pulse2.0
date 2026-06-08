@@ -400,11 +400,17 @@ function Th({ label, k, sortKey, sortAsc, onSort }: { label: string; k: string; 
   );
 }
 
-function Analysis({ q, rows }: { q: Question; rows: Row[] }) {
+function Analysis({ q, rows, prevRows }: { q: Question; rows: Row[]; prevRows: Row[] | null }) {
   const values = rows.flatMap((r) => {
     const a = r.answers.find((x) => x.questionId === q.id);
     return a && a.value !== null && a.value !== "" ? [a.value] : [];
   });
+  const prevValues = prevRows
+    ? prevRows.flatMap((r) => {
+        const a = r.answers.find((x) => x.questionId === q.id);
+        return a && a.value !== null && a.value !== "" ? [a.value] : [];
+      })
+    : null;
 
   return (
     <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
@@ -416,32 +422,54 @@ function Analysis({ q, rows }: { q: Question; rows: Row[] }) {
         <span className="text-xs text-muted-foreground">{values.length} risposte</span>
       </div>
 
-      {q.type === "scale" && <ScaleAnalysis q={q} values={values as number[]} />}
+      {q.type === "scale" && <ScaleAnalysis q={q} values={values as number[]} prevValues={prevValues as number[] | null} />}
       {q.type === "closed" && <ClosedAnalysis q={q} values={values as string[]} />}
       {q.type === "open" && <OpenAnalysis values={values as string[]} />}
     </div>
   );
 }
 
-function ScaleAnalysis({ q, values }: { q: Extract<Question, { type: "scale" }>; values: number[] }) {
+function DeltaPill({ delta }: { delta: number | null }) {
+  if (delta === null) return <span className="text-[10px] text-muted-foreground">vs mese prec. —</span>;
+  const cls = delta < 0 ? "text-red-500" : delta > 0 ? "text-green-500" : "text-muted-foreground";
+  const txt = delta > 0 ? `+${delta.toFixed(2)}` : delta.toFixed(2);
+  return <span className={cn("text-[10px] font-medium", cls)}>vs mese prec. {txt}</span>;
+}
+
+function ScaleAnalysis({ q, values, prevValues }: { q: Extract<Question, { type: "scale" }>; values: number[]; prevValues: number[] | null }) {
   const dist = Array.from({ length: q.steps }, (_, i) => ({
     step: String(i + 1),
     count: values.filter((v) => v === i + 1).length,
   }));
   const m = values.length ? mean(values) : null;
   const med = values.length ? median(values) : null;
-  const delta = m !== null && med !== null ? m - med : null;
+  const sd = values.length >= 2 ? stdDev(values) : null;
+
+  const pm = prevValues && prevValues.length ? mean(prevValues) : null;
+  const pmed = prevValues && prevValues.length ? median(prevValues) : null;
+  const psd = prevValues && prevValues.length >= 2 ? stdDev(prevValues) : null;
+
+  const dMean = m !== null && pm !== null ? m - pm : null;
+  const dMed = med !== null && pmed !== null ? med - pmed : null;
+  const dSd = sd !== null && psd !== null ? sd - psd : null;
+
   return (
     <div className="mt-3 space-y-3">
-      <div className="grid grid-cols-4 gap-3 text-sm">
-        <Stat label="Media" value={m !== null ? m.toFixed(2) : "—"} />
-        <Stat label="Mediana" value={med !== null ? med.toFixed(2) : "—"} />
-        <Stat label="Dev. std" value={values.length >= 2 ? stdDev(values).toFixed(2) : "—"} />
+      <div className="grid grid-cols-3 gap-3 text-sm">
         <div className="rounded-md bg-muted/40 px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Delta</p>
-          <p className={cn("font-serif text-lg", delta === null ? "text-primary" : delta < 0 ? "text-red-500" : delta > 0 ? "text-green-500" : "text-primary")}>
-            {delta !== null ? (delta > 0 ? `+${delta.toFixed(2)}` : delta.toFixed(2)) : "—"}
-          </p>
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Media</p>
+          <p className="font-serif text-lg text-primary">{m !== null ? m.toFixed(2) : "—"}</p>
+          <DeltaPill delta={dMean} />
+        </div>
+        <div className="rounded-md bg-muted/40 px-3 py-2">
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Mediana</p>
+          <p className="font-serif text-lg text-primary">{med !== null ? med.toFixed(2) : "—"}</p>
+          <DeltaPill delta={dMed} />
+        </div>
+        <div className="rounded-md bg-muted/40 px-3 py-2">
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Dev. std</p>
+          <p className="font-serif text-lg text-primary">{sd !== null ? sd.toFixed(2) : "—"}</p>
+          <DeltaPill delta={dSd} />
         </div>
       </div>
       <div className="h-44">
