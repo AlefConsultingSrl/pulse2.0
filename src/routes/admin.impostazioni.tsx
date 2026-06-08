@@ -208,6 +208,32 @@ function ImpostazioniPage() {
     await refreshSchedule();
   };
 
+  const saveSchedule = async () => {
+    if (freqEdit < 1 || freqEdit > 7) { alert("La frequenza deve essere tra 1 e 7."); return; }
+    const activeDays = (Object.keys(days) as DayKey[]).filter((k) => days[k]);
+    if (activeDays.length === 0) { alert("Seleziona almeno un giorno."); return; }
+    if (winStart >= winEnd) { alert("L'orario di inizio deve essere prima di quello di fine."); return; }
+    if (!notifMessage.trim()) { alert("Il testo della notifica non può essere vuoto."); return; }
+    setSavingSchedule(true);
+    const payload = {
+      frequency_per_week: freqEdit,
+      active_days: activeDays,
+      time_window_start: winStart + ":00",
+      time_window_end: winEnd + ":00",
+      notification_title: notifTitle.trim() || "Pulse",
+      notification_message: notifMessage.trim(),
+      next_scheduled_at: null, // forza ricalcolo al prossimo tick
+    };
+    const res = scheduleId
+      ? await supabase.from("notification_schedule").update(payload).eq("id", scheduleId)
+      : await supabase.from("notification_schedule").insert(payload);
+    setSavingSchedule(false);
+    if (res.error) { alert("Errore: " + res.error.message); return; }
+    await refreshSchedule();
+    alert("Pianificazione salvata. La prossima notifica verrà ricalcolata al prossimo tick.");
+  };
+
+
   const resetData = async () => {
     if (resetText !== "ELIMINA") { alert('Devi digitare esattamente "ELIMINA".'); return; }
     if (!confirm("ULTIMA CONFERMA: cancellare TUTTI i feedback, i log notifiche e azzerare lo stato delle notifiche?")) return;
