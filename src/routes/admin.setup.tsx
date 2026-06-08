@@ -16,6 +16,7 @@ import type { Question } from "@/lib/questionnaire-types";
 import { makeEmptyQuestion } from "@/lib/questionnaire-types";
 import { cn } from "@/lib/utils";
 
+
 export const Route = createFileRoute("/admin/setup")({
   head: () => ({ meta: [{ title: "Pulse — Setup" }] }),
   component: SetupPage,
