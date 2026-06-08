@@ -123,7 +123,7 @@ function SetupPage() {
     <div className="space-y-10">
       <div>
         <h2 className="font-serif text-3xl text-foreground">Setup questionario</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Domande, ordine, freeze e configurazione notifiche.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Domande, ordine e freeze.</p>
       </div>
 
       {/* Domande */}
