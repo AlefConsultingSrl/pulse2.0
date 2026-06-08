@@ -36,8 +36,10 @@ Deno.serve(async (req) => {
       });
     }
 
-    const message = (body.message as string) || DEFAULT_MSG;
-    const title = (body.title as string) || "Pulse";
+    const { data: sched } = await supabase
+      .from("notification_schedule").select("notification_title, notification_message").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const message = (body.message as string) || sched?.notification_message || DEFAULT_MSG;
+    const title = (body.title as string) || sched?.notification_title || "Pulse";
 
     // Invia broadcast a tutte le subscription registrate nell'app OneSignal.
     const res = await fetch("https://onesignal.com/api/v1/notifications", {
