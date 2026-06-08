@@ -1,24 +1,56 @@
-## Problema
+# Vista Calendario per Risposte
 
-`cron-tick` conta tutte le righe di `notification_log` con `status=success` della settimana corrente per confrontarle con `frequency_per_week`. Le notifiche inviate manualmente da `send-notifications` finiscono nello stesso log (con `onesignal_response.manual = true`) e quindi consumano la quota, bloccando le notifiche programmate.
+Aggiungo una nuova vista "Calendario" alla pagina `/admin/risposte`, alternabile tramite tabs in alto con le viste già esistenti.
 
-## Soluzione
+## Struttura tabs
 
-Distinguere in modo netto le notifiche programmate da quelle manuali e contare solo le programmate ai fini della quota settimanale.
+In cima alla pagina, sopra i filtri attuali:
 
-### 1. `supabase/functions/send-notifications/index.ts` (invio manuale)
-Marcare l'inserimento in `notification_log` con un flag esplicito a livello top-level:
-- `onesignal_response: { ..., manual: true, source: "manual" }`
+```text
+[ Calendario ]  [ Tabella ]  [ Analisi ]
+```
 
-(il campo `manual: true` è già presente; aggiungiamo `source: "manual"` per chiarezza/consistenza)
+- **Calendario** (nuova): calendario mensile navigabile + pannello laterale.
+- **Tabella**: tutta la sezione attuale (filtri + tabella + paginazione).
+- **Analisi**: la sezione "Analisi statistica" attuale.
 
-### 2. `supabase/functions/cron-tick/index.ts` (invio programmato)
-- Quando inserisce in `notification_log`, aggiungere `source: "scheduled"` dentro `onesignal_response`.
-- Nella query di conteggio settimanale, filtrare per `onesignal_response->>source = 'scheduled'` usando `.eq("onesignal_response->>source", "scheduled")`. In questo modo le manuali non vengono contate.
-- Backward-compatibility: le righe storiche senza `source` non verranno contate (accettabile: si trattava comunque quasi sempre di test manuali; al massimo si "perde" il conteggio della settimana corrente, che è quello che il bug ha già rotto).
+I filtri data/utente restano nella tab Tabella (sono pensati per quella vista). Il calendario ha la sua navigazione mese per mese.
 
-### 3. Nessuna modifica DB / frontend
-Non servono migrazioni né modifiche all'interfaccia admin: il campo `onesignal_response` è già `jsonb`.
+## Vista Calendario
 
-## Out of scope
-Aggiungere una colonna dedicata `source` a `notification_log` (più pulito ma richiede migrazione; possiamo farlo in un secondo momento se vuoi).
+Layout a due colonne (su desktop, stacked su mobile):
+
+- **Sinistra — Calendario mensile**
+  - Componente `Calendar` di shadcn (`src/components/ui/calendar.tsx`), `mode="single"`.
+  - Header con `‹ Mese Anno ›` per navigare avanti/indietro tra i mesi.
+  - Ogni giorno mostra un badge col numero di risposte ricevute (es. pallino con conteggio sotto la data) — implementato via `components.DayButton` custom o `modifiers` + `modifiersClassNames`.
+  - I giorni senza risposte restano normali; quelli con risposte hanno evidenziazione (sfondo `bg-secondary/15`) + badge conteggio.
+  - Click su un giorno → apre pannello laterale (Sheet) con le risposte di quel giorno.
+  - Sotto il calendario: riepilogo del mese visualizzato (es. "Maggio 2026 · 42 risposte · 18 utenti unici").
+
+- **Destra — Sheet laterale (al click su un giorno)**
+  - Componente `Sheet` di shadcn (`side="right"`).
+  - Header: data formattata (`lunedì 8 giugno 2026`) + conteggio risposte.
+  - Lista verticale delle risposte del giorno, ordinate per ora discendente:
+    - Codice utente (font mono)
+    - Ora invio
+    - Anteprima compatta delle risposte (prima domanda chiusa/scala + eventuale prima risposta aperta troncata)
+    - Click sulla riga → espande inline tutte le domande/risposte di quella submission.
+  - Stato vuoto se il giorno selezionato non ha risposte.
+
+## Dettagli tecnici
+
+- File modificato: `src/routes/admin.risposte.tsx`.
+- Aggiungo `Tabs / TabsList / TabsTrigger / TabsContent` da `@/components/ui/tabs`.
+- Aggiungo `Sheet / SheetContent / SheetHeader / SheetTitle` da `@/components/ui/sheet` (file già presente).
+- Riutilizzo `Calendar` da `@/components/ui/calendar` con `pointer-events-auto`.
+- Conteggio per giorno: derivato con `useMemo` da `rows`, raggruppando per `YYYY-MM-DD` in fuso `Europe/Rome` (uso `toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })` per ottenere `YYYY-MM-DD` deterministico).
+- Stato locale: `view: "calendar" | "table" | "analysis"`, `month: Date`, `selectedDay: Date | null`, `sheetOpen: boolean`.
+- Nessuna nuova dipendenza, nessuna modifica al backend o alle query Supabase: si riusano gli stessi `rows` già caricati una volta sola.
+- Nessuna modifica a `questions` o alla logica di filtro/export esistenti.
+
+## Fuori scope
+
+- Nessuna modifica alla logica notifiche / cron.
+- Nessuna nuova vista oltre il calendario (lista cronologica scartata dalla selezione utente).
+- Nessuna modifica al backend.
