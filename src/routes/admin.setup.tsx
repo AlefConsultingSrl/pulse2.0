@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors,
   type DragEndEvent,
@@ -16,29 +16,14 @@ import type { Question } from "@/lib/questionnaire-types";
 import { makeEmptyQuestion } from "@/lib/questionnaire-types";
 import { cn } from "@/lib/utils";
 
+
 export const Route = createFileRoute("/admin/setup")({
   head: () => ({ meta: [{ title: "Pulse — Setup" }] }),
   component: SetupPage,
 });
 
-type Schedule = {
-  id: string;
-  frequency_per_week: number;
-  time_window_start: string;
-  time_window_end: string;
-  active_days: string[];
-  next_scheduled_at: string | null;
-};
 
-const DAYS = [
-  { id: "monday", label: "Lun" },
-  { id: "tuesday", label: "Mar" },
-  { id: "wednesday", label: "Mer" },
-  { id: "thursday", label: "Gio" },
-  { id: "friday", label: "Ven" },
-  { id: "saturday", label: "Sab" },
-  { id: "sunday", label: "Dom" },
-] as const;
+
 
 function SetupPage() {
   const [loading, setLoading] = useState(true);
@@ -49,32 +34,20 @@ function SetupPage() {
   const [creating, setCreating] = useState(false);
   const [savingQ, setSavingQ] = useState(false);
 
-  const [schedule, setSchedule] = useState<Schedule | null>(null);
-  const [notifMessage, setNotifMessage] = useState("È il momento del tuo check-in Pulse 📋 Ci vogliono 2 minuti.");
-  const [savingS, setSavingS] = useState(false);
-
   useEffect(() => {
     let cancel = false;
     (async () => {
-      const [qRes, sRes] = await Promise.all([
-        supabase.from("questionnaires").select("id, name, questions").eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-        supabase.from("notification_schedule").select("*").order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      ]);
+      const qRes = await supabase.from("questionnaires")
+        .select("id, name, questions")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
       if (cancel) return;
       if (qRes.data) {
         setQuestionnaireId(qRes.data.id);
         setQuestionnaireName(qRes.data.name);
         setQuestions((qRes.data.questions as unknown as Question[]) ?? []);
-      }
-      if (sRes.data) {
-        setSchedule({
-          id: sRes.data.id,
-          frequency_per_week: sRes.data.frequency_per_week,
-          time_window_start: sRes.data.time_window_start.slice(0, 5),
-          time_window_end: sRes.data.time_window_end.slice(0, 5),
-          active_days: (sRes.data.active_days as string[]) ?? [],
-          next_scheduled_at: sRes.data.next_scheduled_at,
-        });
       }
       setLoading(false);
     })();
@@ -139,40 +112,8 @@ function SetupPage() {
     alert("Questionario salvato.");
   };
 
-  const saveSchedule = async () => {
-    if (!schedule) return;
-    setSavingS(true);
-    const payload = {
-      frequency_per_week: schedule.frequency_per_week,
-      time_window_start: schedule.time_window_start,
-      time_window_end: schedule.time_window_end,
-      active_days: schedule.active_days as unknown as never,
-    };
-    let res;
-    if (schedule.id) {
-      res = await supabase.from("notification_schedule").update(payload).eq("id", schedule.id);
-    } else {
-      res = await supabase.from("notification_schedule").insert(payload);
-    }
-    if (!res.error) {
-      // Ricalcola next_scheduled_at via edge function
-      await supabase.functions.invoke("calculate-next-notification");
-      const { data } = await supabase.from("notification_schedule").select("*").order("created_at", { ascending: false }).limit(1).maybeSingle();
-      if (data) {
-        setSchedule({
-          id: data.id,
-          frequency_per_week: data.frequency_per_week,
-          time_window_start: data.time_window_start.slice(0, 5),
-          time_window_end: data.time_window_end.slice(0, 5),
-          active_days: (data.active_days as string[]) ?? [],
-          next_scheduled_at: data.next_scheduled_at,
-        });
-      }
-    }
-    setSavingS(false);
-    if (res.error) alert("Errore: " + res.error.message);
-    else alert("Configurazione notifiche salvata.");
-  };
+
+
 
   if (loading) {
     return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-secondary" /></div>;
@@ -182,7 +123,7 @@ function SetupPage() {
     <div className="space-y-10">
       <div>
         <h2 className="font-serif text-3xl text-foreground">Setup questionario</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Domande, ordine, freeze e configurazione notifiche.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Domande, ordine e freeze.</p>
       </div>
 
       {/* Domande */}
@@ -242,96 +183,8 @@ function SetupPage() {
         </div>
       </section>
 
-      {/* Notifiche */}
-      {schedule && (
-        <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
-          <h3 className="font-serif text-xl text-foreground">Notifiche</h3>
-          <p className="mt-1 text-xs text-muted-foreground">Quando inviare i promemoria push.</p>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Frequenza settimanale</label>
-              <input
-                type="number" min={1} max={7}
-                value={schedule.frequency_per_week}
-                onChange={(e) => setSchedule({ ...schedule, frequency_per_week: Math.max(1, Math.min(7, Number(e.target.value) || 1)) })}
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Giorni</label>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {DAYS.map((d) => {
-                  const active = schedule.active_days.includes(d.id);
-                  return (
-                    <button
-                      key={d.id} type="button"
-                      onClick={() => setSchedule({
-                        ...schedule,
-                        active_days: active
-                          ? schedule.active_days.filter((x) => x !== d.id)
-                          : [...schedule.active_days, d.id],
-                      })}
-                      className={cn(
-                        "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                        active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-secondary",
-                      )}
-                    >
-                      {d.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div>
-              <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Dalle</label>
-              <input
-                type="time" value={schedule.time_window_start}
-                onChange={(e) => setSchedule({ ...schedule, time_window_start: e.target.value })}
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Alle</label>
-              <input
-                type="time" value={schedule.time_window_end}
-                onChange={(e) => setSchedule({ ...schedule, time_window_end: e.target.value })}
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Testo notifica push</label>
-              <textarea
-                rows={2}
-                value={notifMessage}
-                onChange={(e) => setNotifMessage(e.target.value)}
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-              <p className="mt-1 text-xs text-muted-foreground">Salvato localmente. Verrà usato come default dalla edge function send-notifications.</p>
-            </div>
-          </div>
 
-          <div className="mt-4 rounded-md bg-muted/50 p-3 text-sm">
-            <span className="text-muted-foreground">Prossima notifica stimata: </span>
-            <span className="font-medium text-foreground">
-              {schedule.next_scheduled_at
-                ? new Date(schedule.next_scheduled_at).toLocaleString("it-IT", { dateStyle: "medium", timeStyle: "short" })
-                : "Da calcolare al salvataggio"}
-            </span>
-          </div>
-
-          <div className="mt-5 flex justify-end">
-            <button
-              onClick={saveSchedule}
-              disabled={savingS}
-              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent/90 disabled:opacity-60"
-            >
-              {savingS ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              Salva configurazione
-            </button>
-          </div>
-        </section>
-      )}
 
       {(creating || editing) && (
         <QuestionEditorModal
