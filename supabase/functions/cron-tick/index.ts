@@ -1,16 +1,5 @@
-// Edge Function: orchestratore notifiche.
-// Chiamata ogni 10 minuti da pg_cron.
-// Logica:
-// 1. Legge notification_schedule.
-// 2. Se next_scheduled_at è NULL → calcola e esce.
-// 3. Se next_scheduled_at è nel futuro → esce (no-op).
-// 4. Se next_scheduled_at è nel passato:
-//    a. Verifica frequency_per_week: conta righe in notification_log con
-//       status='success' tra lunedì 00:00 e domenica 23:59:59 della settimana corrente.
-//       Se >= frequency_per_week → skip + ricalcola (no spam).
-//    b. Altrimenti invia push via OneSignal.
-//    c. Logga sempre in notification_log (success/failed + risposta raw).
-//    d. Aggiorna last_sent_at (se success) e ricalcola next_scheduled_at.
+// Edge Function: orchestratore notifiche. Chiamata ogni 10 minuti da pg_cron.
+// Orari di notification_schedule interpretati nel fuso Europe/Rome.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.0";
 
 const cors = {
@@ -25,43 +14,67 @@ type DayName = "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "sat
 const DAY_INDEX: Record<DayName, number> = {
   sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6,
 };
+const TZ = "Europe/Rome";
 
-function pickRandomTime(startHHMM: string, endHHMM: string, baseDate: Date): Date {
+function getRomeParts(d: Date) {
+  const fmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: TZ,
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+    weekday: "short", hour12: false,
+  });
+  const map: Record<string, string> = {};
+  for (const p of fmt.formatToParts(d)) if (p.type !== "literal") map[p.type] = p.value;
+  const wk: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  return {
+    year: Number(map.year), month: Number(map.month), day: Number(map.day),
+    hour: Number(map.hour === "24" ? "0" : map.hour),
+    minute: Number(map.minute), second: Number(map.second),
+    weekday: wk[map.weekday] ?? 0,
+  };
+}
+
+function romeWallClockToUTC(y: number, m: number, d: number, h: number, mi: number): Date {
+  let utc = new Date(Date.UTC(y, m - 1, d, h, mi, 0));
+  for (let i = 0; i < 2; i++) {
+    const p = getRomeParts(utc);
+    const target = ((((y * 12 + (m - 1)) * 31 + (d - 1)) * 24 + h) * 60) + mi;
+    const actual = ((((p.year * 12 + (p.month - 1)) * 31 + (p.day - 1)) * 24 + p.hour) * 60) + p.minute;
+    const diff = target - actual;
+    if (diff === 0) break;
+    utc = new Date(utc.getTime() + diff * 60_000);
+  }
+  return utc;
+}
+
+function pickRandomRomeTime(startHHMM: string, endHHMM: string, y: number, m: number, d: number): Date {
   const [sh, sm] = startHHMM.split(":").map(Number);
   const [eh, em] = endHHMM.split(":").map(Number);
   const startMin = sh * 60 + sm;
   const endMin = eh * 60 + em;
-  const min = startMin + Math.floor(Math.random() * Math.max(1, endMin - startMin));
-  const d = new Date(baseDate);
-  d.setHours(Math.floor(min / 60), min % 60, 0, 0);
-  return d;
+  const span = Math.max(1, endMin - startMin);
+  const min = startMin + Math.floor(Math.random() * span);
+  return romeWallClockToUTC(y, m, d, Math.floor(min / 60), min % 60);
 }
 
-function calculateNextSlot(
-  activeDays: DayName[],
-  startHHMM: string,
-  endHHMM: string,
-  from: Date,
-): Date | null {
+function calculateNextSlot(activeDays: DayName[], startHHMM: string, endHHMM: string, from: Date): Date | null {
   const activeIdx = new Set(activeDays.map((d) => DAY_INDEX[d]));
+  const fp = getRomeParts(from);
   for (let offset = 0; offset < 14; offset++) {
-    const day = new Date(from);
-    day.setDate(from.getDate() + offset);
-    if (!activeIdx.has(day.getDay())) continue;
-    const t = pickRandomTime(startHHMM, endHHMM, day);
+    const probe = new Date(Date.UTC(fp.year, fp.month - 1, fp.day + offset, 12, 0, 0));
+    const p = getRomeParts(probe);
+    if (!activeIdx.has(p.weekday)) continue;
+    const t = pickRandomRomeTime(startHHMM, endHHMM, p.year, p.month, p.day);
     if (t > from) return t;
   }
   return null;
 }
 
-// Lunedì 00:00 della settimana corrente (locale UTC, sufficiente per conteggio rolling).
-function startOfWeek(now: Date): Date {
-  const d = new Date(now);
-  const day = d.getUTCDay(); // 0=dom, 1=lun
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setUTCDate(d.getUTCDate() + diff);
-  d.setUTCHours(0, 0, 0, 0);
-  return d;
+// Lunedì 00:00 Roma della settimana corrente, restituito come Date UTC.
+function startOfWeekRome(now: Date): Date {
+  const p = getRomeParts(now);
+  const diff = p.weekday === 0 ? -6 : 1 - p.weekday;
+  return romeWallClockToUTC(p.year, p.month, p.day + diff, 0, 0);
 }
 
 Deno.serve(async (req) => {
@@ -92,10 +105,12 @@ Deno.serve(async (req) => {
 
     const now = new Date();
     const activeDays = (schedule.active_days as DayName[]) ?? [];
+    const winStart = String(schedule.time_window_start).slice(0, 5);
+    const winEnd = String(schedule.time_window_end).slice(0, 5);
 
     // Caso 1: nessun next pianificato → inizializza.
     if (!schedule.next_scheduled_at) {
-      const next = calculateNextSlot(activeDays, schedule.time_window_start, schedule.time_window_end, now);
+      const next = calculateNextSlot(activeDays, winStart, winEnd, now);
       if (!next) {
         log("init_no_slot");
         return new Response(JSON.stringify({ decision: "init_no_slot" }), {
@@ -120,8 +135,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Caso 3: slot scaduto. Verifica quota settimanale.
-    const weekStart = startOfWeek(now);
+    // Caso 3: slot scaduto. Verifica quota settimanale (settimana Roma).
+    const weekStart = startOfWeekRome(now);
     const { count: sentThisWeek, error: cntErr } = await supabase
       .from("notification_log")
       .select("*", { count: "exact", head: true })
@@ -131,10 +146,8 @@ Deno.serve(async (req) => {
 
     const quota = schedule.frequency_per_week ?? 0;
     if ((sentThisWeek ?? 0) >= quota) {
-      // Quota raggiunta → ricalcola dopo la fine della settimana corrente.
-      const nextWeekStart = new Date(weekStart);
-      nextWeekStart.setUTCDate(nextWeekStart.getUTCDate() + 7);
-      const next = calculateNextSlot(activeDays, schedule.time_window_start, schedule.time_window_end, nextWeekStart);
+      const nextWeekStart = new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000);
+      const next = calculateNextSlot(activeDays, winStart, winEnd, nextWeekStart);
       await supabase.from("notification_schedule")
         .update({ next_scheduled_at: next ? next.toISOString() : null }).eq("id", schedule.id);
       log("quota_reached_skip", { sentThisWeek, quota, next_scheduled_at: next?.toISOString() });
@@ -173,7 +186,7 @@ Deno.serve(async (req) => {
           "Content-Type": "application/json",
           "Authorization": `Basic ${effectiveApiKey}`,
         },
-      body: JSON.stringify({
+        body: JSON.stringify({
           app_id: effectiveAppId,
           included_segments: ["Total Subscriptions"],
           headings: { en: schedule.notification_title || DEFAULT_TITLE, it: schedule.notification_title || DEFAULT_TITLE },
@@ -192,8 +205,7 @@ Deno.serve(async (req) => {
       onesignal_response: { http_status: osStatus, body: osJson },
     });
 
-    // Aggiorna schedule: last_sent_at solo se success, ricalcola sempre.
-    const next = calculateNextSlot(activeDays, schedule.time_window_start, schedule.time_window_end, now);
+    const next = calculateNextSlot(activeDays, winStart, winEnd, now);
     const update: Record<string, string | null> = {
       next_scheduled_at: next ? next.toISOString() : null,
     };
