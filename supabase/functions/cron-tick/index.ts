@@ -57,13 +57,15 @@ function pickRandomRomeTime(startHHMM: string, endHHMM: string, y: number, m: nu
   return romeWallClockToUTC(y, m, d, Math.floor(min / 60), min % 60);
 }
 
-function calculateNextSlot(activeDays: DayName[], startHHMM: string, endHHMM: string, from: Date): Date | null {
+function calculateNextSlot(activeDays: DayName[], startHHMM: string, endHHMM: string, from: Date, excludeYMD?: string): Date | null {
   const activeIdx = new Set(activeDays.map((d) => DAY_INDEX[d]));
   const fp = getRomeParts(from);
   for (let offset = 0; offset < 14; offset++) {
     const probe = new Date(Date.UTC(fp.year, fp.month - 1, fp.day + offset, 12, 0, 0));
     const p = getRomeParts(probe);
     if (!activeIdx.has(p.weekday)) continue;
+    const ymd = `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+    if (excludeYMD && ymd === excludeYMD) continue;
     const t = pickRandomRomeTime(startHHMM, endHHMM, p.year, p.month, p.day);
     if (t > from) return t;
   }
