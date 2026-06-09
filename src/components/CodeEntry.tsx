@@ -26,6 +26,8 @@ export function CodeEntry({ onResolved }: { onResolved: () => void }) {
         return;
       }
       setUserSubset({ id: subset.id, code: subset.code, name: subset.name });
+      // Sincronizza il tag OneSignal in background, non bloccante.
+      syncSubsetTag().catch(() => undefined);
       onResolved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Errore di rete.");
