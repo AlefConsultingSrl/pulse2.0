@@ -1,6 +1,6 @@
-// Edge Function: invia push tramite OneSignal a tutti gli utenti registrati.
-// Body opzionale: { message?: string, title?: string }
-// Aggiorna last_sent_at e ricalcola next_scheduled_at.
+// Edge Function: invia push tramite OneSignal.
+// Body: { subsetId: string, subsetCode: string, message?: string, title?: string }
+// Aggiorna last_sent_at sul sottoinsieme indicato.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.0";
 
 const cors = {
@@ -19,7 +19,19 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    // Recupera config OneSignal: priorità ai secret env, fallback su tabella.
+    let subsetId: string | null = (body.subsetId as string) ?? null;
+    let subsetCode: string | null = (body.subsetCode as string) ?? null;
+    if (subsetId && !subsetCode) {
+      const { data: sub } = await supabase.from("subsets").select("code").eq("id", subsetId).maybeSingle();
+      subsetCode = sub?.code ?? null;
+    }
+    if (!subsetId || !subsetCode) {
+      return new Response(JSON.stringify({ error: "missing_subset" }), {
+        status: 400, headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+
+    // Config OneSignal: secret env, fallback su tabella.
     const appIdEnv = Deno.env.get("ONESIGNAL_APP_ID");
     const apiKeyEnv = Deno.env.get("ONESIGNAL_REST_API_KEY");
     let appId = appIdEnv ?? "";
@@ -37,11 +49,14 @@ Deno.serve(async (req) => {
     }
 
     const { data: sched } = await supabase
-      .from("notification_schedule").select("notification_title, notification_message").order("created_at", { ascending: false }).limit(1).maybeSingle();
+      .from("notification_schedule")
+      .select("id, notification_title, notification_message")
+      .eq("subset_id", subsetId)
+      .maybeSingle();
     const message = (body.message as string) || sched?.notification_message || DEFAULT_MSG;
     const title = (body.title as string) || sched?.notification_title || "Pulse";
 
-    // Invia broadcast a tutte le subscription registrate nell'app OneSignal.
+    // Targeting: utenti con tag subset_code == <code>.
     const res = await fetch("https://onesignal.com/api/v1/notifications", {
       method: "POST",
       headers: {
@@ -50,7 +65,7 @@ Deno.serve(async (req) => {
       },
       body: JSON.stringify({
         app_id: appId,
-        included_segments: ["Total Subscriptions"],
+        filters: [{ field: "tag", key: "subset_code", relation: "=", value: subsetCode }],
         headings: { en: title, it: title },
         contents: { en: message, it: message },
       }),
@@ -58,10 +73,9 @@ Deno.serve(async (req) => {
     const json = await res.json().catch(() => ({}));
     const success = res.ok && Boolean(json?.id);
 
-    // Logga sempre in notification_log.
     await supabase.from("notification_log").insert({
       status: success ? "success" : "failed",
-      onesignal_response: { http_status: res.status, body: json, manual: true, source: "manual" },
+      onesignal_response: { http_status: res.status, body: json, source: "manual", subset_id: subsetId, subset_code: subsetCode },
     });
 
     if (!success) {
@@ -70,13 +84,10 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Aggiorna schedule.
-    const { data: schedule } = await supabase
-      .from("notification_schedule").select("id").order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (schedule) {
+    if (sched?.id) {
       await supabase.from("notification_schedule")
         .update({ last_sent_at: new Date().toISOString() })
-        .eq("id", schedule.id);
+        .eq("id", sched.id);
     }
 
     return new Response(JSON.stringify({ ok: true, onesignal: json }), {

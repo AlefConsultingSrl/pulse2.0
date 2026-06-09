@@ -1,5 +1,5 @@
-// Edge Function: orchestratore notifiche. Chiamata ogni 10 minuti da pg_cron.
-// Orari di notification_schedule interpretati nel fuso Europe/Rome.
+// Edge Function: orchestratore notifiche. Itera tutti i sottoinsiemi.
+// Per ciascuno, valuta pianificazione, invia push targettato (OneSignal tag subset_code).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.0";
 
 const cors = {
@@ -72,11 +72,134 @@ function calculateNextSlot(activeDays: DayName[], startHHMM: string, endHHMM: st
   return null;
 }
 
-// Lunedì 00:00 Roma della settimana corrente, restituito come Date UTC.
 function startOfWeekRome(now: Date): Date {
   const p = getRomeParts(now);
   const diff = p.weekday === 0 ? -6 : 1 - p.weekday;
   return romeWallClockToUTC(p.year, p.month, p.day + diff, 0, 0);
+}
+
+async function getOneSignalConfig(supabase: ReturnType<typeof createClient>) {
+  let appId = Deno.env.get("ONESIGNAL_APP_ID") ?? "";
+  let apiKey = Deno.env.get("ONESIGNAL_REST_API_KEY") ?? "";
+  if (!appId || !apiKey) {
+    const { data: cfg } = await supabase
+      .from("onesignal_config").select("app_id, api_key").limit(1).maybeSingle();
+    appId = appId || (cfg?.app_id as string) || "";
+    apiKey = apiKey || (cfg?.api_key as string) || "";
+  }
+  return { appId, apiKey };
+}
+
+type ScheduleRow = {
+  id: string;
+  subset_id: string;
+  active_days: DayName[];
+  time_window_start: string;
+  time_window_end: string;
+  frequency_per_week: number;
+  next_scheduled_at: string | null;
+  notification_title: string;
+  notification_message: string;
+  subsets: { code: string } | null;
+};
+
+async function processSchedule(
+  supabase: ReturnType<typeof createClient>,
+  schedule: ScheduleRow,
+  now: Date,
+  appId: string,
+  apiKey: string,
+): Promise<Record<string, unknown>> {
+  const subsetId = schedule.subset_id;
+  const subsetCode = schedule.subsets?.code ?? "";
+  const activeDays = schedule.active_days ?? [];
+  const winStart = String(schedule.time_window_start).slice(0, 5);
+  const winEnd = String(schedule.time_window_end).slice(0, 5);
+
+  // Caso 1: nessun next → inizializza.
+  if (!schedule.next_scheduled_at) {
+    const next = calculateNextSlot(activeDays, winStart, winEnd, now);
+    await supabase.from("notification_schedule")
+      .update({ next_scheduled_at: next ? next.toISOString() : null })
+      .eq("id", schedule.id);
+    return { subsetId, subsetCode, decision: "initialized", next: next?.toISOString() ?? null };
+  }
+
+  const nextAt = new Date(schedule.next_scheduled_at);
+  if (nextAt > now) return { subsetId, subsetCode, decision: "waiting", next: nextAt.toISOString() };
+
+  // Caso 3: quota settimanale per questo subset.
+  const weekStart = startOfWeekRome(now);
+  const { count: sentThisWeek } = await supabase
+    .from("notification_log")
+    .select("*", { count: "exact", head: true })
+    .eq("status", "success")
+    .eq("onesignal_response->>source", "scheduled")
+    .eq("onesignal_response->>subset_id", subsetId)
+    .gte("sent_at", weekStart.toISOString());
+
+  const quota = schedule.frequency_per_week ?? 0;
+  if ((sentThisWeek ?? 0) >= quota) {
+    const nextWeekStart = new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const next = calculateNextSlot(activeDays, winStart, winEnd, nextWeekStart);
+    await supabase.from("notification_schedule")
+      .update({ next_scheduled_at: next ? next.toISOString() : null }).eq("id", schedule.id);
+    return { subsetId, subsetCode, decision: "quota_reached_skip", sentThisWeek, quota };
+  }
+
+  // Caso 4: invio
+  if (!appId || !apiKey) {
+    await supabase.from("notification_log").insert({
+      status: "failed",
+      onesignal_response: { error: "OneSignal not configured", subset_id: subsetId, source: "scheduled" },
+    });
+    return { subsetId, subsetCode, decision: "onesignal_not_configured" };
+  }
+
+  let osStatus = 0;
+  let osJson: unknown = null;
+  try {
+    const res = await fetch("https://onesignal.com/api/v1/notifications", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Basic ${apiKey}`,
+      },
+      body: JSON.stringify({
+        app_id: appId,
+        filters: [{ field: "tag", key: "subset_code", relation: "=", value: subsetCode }],
+        headings: { en: schedule.notification_title || DEFAULT_TITLE, it: schedule.notification_title || DEFAULT_TITLE },
+        contents: { en: schedule.notification_message || DEFAULT_MSG, it: schedule.notification_message || DEFAULT_MSG },
+      }),
+    });
+    osStatus = res.status;
+    osJson = await res.json().catch(() => ({}));
+  } catch (e) {
+    osJson = { error: String(e instanceof Error ? e.message : e) };
+  }
+
+  const success = osStatus === 200;
+  await supabase.from("notification_log").insert({
+    status: success ? "success" : "failed",
+    onesignal_response: { http_status: osStatus, body: osJson, source: "scheduled", subset_id: subsetId, subset_code: subsetCode },
+  });
+
+  const nowParts = getRomeParts(now);
+  const todayYMD = success
+    ? `${nowParts.year}-${String(nowParts.month).padStart(2, "0")}-${String(nowParts.day).padStart(2, "0")}`
+    : undefined;
+  const sentAfter = (sentThisWeek ?? 0) + (success ? 1 : 0);
+  const fromDate = sentAfter >= quota
+    ? new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000)
+    : now;
+  const next = calculateNextSlot(activeDays, winStart, winEnd, fromDate, todayYMD);
+  const update: Record<string, string | null> = {
+    next_scheduled_at: next ? next.toISOString() : null,
+  };
+  if (success) update.last_sent_at = now.toISOString();
+  await supabase.from("notification_schedule").update(update).eq("id", schedule.id);
+
+  return { subsetId, subsetCode, decision: success ? "sent" : "send_failed", osStatus, next: next?.toISOString() ?? null };
 }
 
 Deno.serve(async (req) => {
@@ -87,148 +210,33 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
-  const log = (decision: string, extra: Record<string, unknown> = {}) =>
-    console.log(JSON.stringify({ at: new Date().toISOString(), decision, ...extra }));
-
   try {
-    const { data: schedule, error: schedErr } = await supabase
+    const { data: schedules, error: schedErr } = await supabase
       .from("notification_schedule")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .select("id, subset_id, active_days, time_window_start, time_window_end, frequency_per_week, next_scheduled_at, notification_title, notification_message, subsets:subsets!inner(code)");
     if (schedErr) throw schedErr;
-    if (!schedule) {
-      log("no_schedule");
-      return new Response(JSON.stringify({ decision: "no_schedule" }), {
+
+    if (!schedules || schedules.length === 0) {
+      return new Response(JSON.stringify({ decision: "no_schedules" }), {
         headers: { ...cors, "Content-Type": "application/json" },
       });
     }
 
+    const { appId, apiKey } = await getOneSignalConfig(supabase);
     const now = new Date();
-    const activeDays = (schedule.active_days as DayName[]) ?? [];
-    const winStart = String(schedule.time_window_start).slice(0, 5);
-    const winEnd = String(schedule.time_window_end).slice(0, 5);
-
-    // Caso 1: nessun next pianificato → inizializza.
-    if (!schedule.next_scheduled_at) {
-      const next = calculateNextSlot(activeDays, winStart, winEnd, now);
-      if (!next) {
-        log("init_no_slot");
-        return new Response(JSON.stringify({ decision: "init_no_slot" }), {
-          headers: { ...cors, "Content-Type": "application/json" },
-        });
+    const results: Record<string, unknown>[] = [];
+    for (const s of schedules as unknown as ScheduleRow[]) {
+      try {
+        results.push(await processSchedule(supabase, s, now, appId, apiKey));
+      } catch (e) {
+        results.push({ subsetId: s.subset_id, decision: "error", error: String(e instanceof Error ? e.message : e) });
       }
-      await supabase.from("notification_schedule")
-        .update({ next_scheduled_at: next.toISOString() }).eq("id", schedule.id);
-      log("initialized", { next_scheduled_at: next.toISOString() });
-      return new Response(JSON.stringify({ decision: "initialized", next_scheduled_at: next.toISOString() }), {
-        headers: { ...cors, "Content-Type": "application/json" },
-      });
     }
+    console.log(JSON.stringify({ at: now.toISOString(), results }));
 
-    const nextAt = new Date(schedule.next_scheduled_at);
-
-    // Caso 2: ancora nel futuro → no-op.
-    if (nextAt > now) {
-      log("waiting", { next_scheduled_at: nextAt.toISOString() });
-      return new Response(JSON.stringify({ decision: "waiting", next_scheduled_at: nextAt.toISOString() }), {
-        headers: { ...cors, "Content-Type": "application/json" },
-      });
-    }
-
-    // Caso 3: slot scaduto. Verifica quota settimanale (settimana Roma).
-    const weekStart = startOfWeekRome(now);
-    const { count: sentThisWeek, error: cntErr } = await supabase
-      .from("notification_log")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "success")
-      .eq("onesignal_response->>source", "scheduled")
-      .gte("sent_at", weekStart.toISOString());
-    if (cntErr) throw cntErr;
-
-    const quota = schedule.frequency_per_week ?? 0;
-    if ((sentThisWeek ?? 0) >= quota) {
-      const nextWeekStart = new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000);
-      const next = calculateNextSlot(activeDays, winStart, winEnd, nextWeekStart);
-      await supabase.from("notification_schedule")
-        .update({ next_scheduled_at: next ? next.toISOString() : null }).eq("id", schedule.id);
-      log("quota_reached_skip", { sentThisWeek, quota, next_scheduled_at: next?.toISOString() });
-      return new Response(JSON.stringify({ decision: "quota_reached_skip", sentThisWeek, quota }), {
-        headers: { ...cors, "Content-Type": "application/json" },
-      });
-    }
-
-    // Caso 4: invio push.
-    const appId = Deno.env.get("ONESIGNAL_APP_ID") ?? "";
-    const apiKey = Deno.env.get("ONESIGNAL_REST_API_KEY") ?? "";
-    let effectiveAppId = appId, effectiveApiKey = apiKey;
-    if (!effectiveAppId || !effectiveApiKey) {
-      const { data: cfg } = await supabase
-        .from("onesignal_config").select("app_id, api_key").limit(1).maybeSingle();
-      effectiveAppId = effectiveAppId || cfg?.app_id || "";
-      effectiveApiKey = effectiveApiKey || cfg?.api_key || "";
-    }
-    if (!effectiveAppId || !effectiveApiKey) {
-      await supabase.from("notification_log").insert({
-        status: "failed",
-        onesignal_response: { error: "OneSignal not configured" },
-      });
-      log("onesignal_not_configured");
-      return new Response(JSON.stringify({ decision: "onesignal_not_configured" }), {
-        status: 400, headers: { ...cors, "Content-Type": "application/json" },
-      });
-    }
-
-    let osStatus = 0;
-    let osJson: unknown = null;
-    try {
-      const res = await fetch("https://onesignal.com/api/v1/notifications", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Basic ${effectiveApiKey}`,
-        },
-        body: JSON.stringify({
-          app_id: effectiveAppId,
-          included_segments: ["Total Subscriptions"],
-          headings: { en: schedule.notification_title || DEFAULT_TITLE, it: schedule.notification_title || DEFAULT_TITLE },
-          contents: { en: schedule.notification_message || DEFAULT_MSG, it: schedule.notification_message || DEFAULT_MSG },
-        }),
-      });
-      osStatus = res.status;
-      osJson = await res.json().catch(() => ({}));
-    } catch (e) {
-      osJson = { error: String(e instanceof Error ? e.message : e) };
-    }
-
-    const success = osStatus === 200;
-    await supabase.from("notification_log").insert({
-      status: success ? "success" : "failed",
-      onesignal_response: { http_status: osStatus, body: osJson, source: "scheduled" },
+    return new Response(JSON.stringify({ results }), {
+      headers: { ...cors, "Content-Type": "application/json" },
     });
-
-    const nowParts = getRomeParts(now);
-    const todayYMD = success
-      ? `${nowParts.year}-${String(nowParts.month).padStart(2, "0")}-${String(nowParts.day).padStart(2, "0")}`
-      : undefined;
-    const sentAfter = (sentThisWeek ?? 0) + (success ? 1 : 0);
-    const fromDate = sentAfter >= quota
-      ? new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000)
-      : now;
-    const next = calculateNextSlot(activeDays, winStart, winEnd, fromDate, todayYMD);
-    const update: Record<string, string | null> = {
-      next_scheduled_at: next ? next.toISOString() : null,
-    };
-    if (success) update.last_sent_at = now.toISOString();
-    await supabase.from("notification_schedule").update(update).eq("id", schedule.id);
-
-    log(success ? "sent" : "send_failed", { osStatus, next_scheduled_at: next?.toISOString() });
-    return new Response(JSON.stringify({
-      decision: success ? "sent" : "send_failed",
-      osStatus,
-      next_scheduled_at: next?.toISOString() ?? null,
-    }), { headers: { ...cors, "Content-Type": "application/json" } });
   } catch (e) {
     console.error("cron_tick_error", e);
     return new Response(JSON.stringify({ error: String(e instanceof Error ? e.message : e) }), {
