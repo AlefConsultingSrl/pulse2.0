@@ -7,6 +7,7 @@ import { Loader2, MessagesSquare, Smartphone, Clock, BellRing } from "lucide-rea
 import { supabase } from "@/integrations/supabase/client";
 import type { Answer, Question } from "@/lib/questionnaire-types";
 import { mean, countBy } from "@/lib/stats";
+import { useAdminSubset } from "@/components/admin/AdminSubsetContext";
 
 export const Route = createFileRoute("/admin/dashboard")({
   head: () => ({ meta: [{ title: "Pulse — Dashboard admin" }] }),
@@ -16,6 +17,8 @@ export const Route = createFileRoute("/admin/dashboard")({
 type FB = { id: string; user_code: string; submitted_at: string; answers: Answer[] };
 
 function AdminDashboard() {
+  const { current: subset } = useAdminSubset();
+  const subsetId = subset?.id ?? null;
   const [loading, setLoading] = useState(true);
   const [feedbacks, setFeedbacks] = useState<FB[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -23,12 +26,14 @@ function AdminDashboard() {
   const [nextScheduled, setNextScheduled] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!subsetId) return;
     let cancel = false;
+    setLoading(true);
     (async () => {
       const [fbRes, qRes, schedRes] = await Promise.all([
-        supabase.from("feedback_responses").select("id, user_code, submitted_at, answers").order("submitted_at", { ascending: false }),
-        supabase.from("questionnaires").select("id, questions").eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-        supabase.from("notification_schedule").select("next_scheduled_at").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("feedback_responses").select("id, user_code, submitted_at, answers").eq("subset_id", subsetId).order("submitted_at", { ascending: false }),
+        supabase.from("questionnaires").select("id, questions").eq("subset_id", subsetId).eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("notification_schedule").select("next_scheduled_at").eq("subset_id", subsetId).maybeSingle(),
       ]);
       if (cancel) return;
       setFeedbacks((fbRes.data ?? []).map((r) => ({
@@ -38,12 +43,15 @@ function AdminDashboard() {
       if (qRes.data) {
         setQuestionnaireId(qRes.data.id);
         setQuestions((qRes.data.questions as unknown as Question[]) ?? []);
+      } else {
+        setQuestionnaireId(null);
+        setQuestions([]);
       }
       setNextScheduled(schedRes.data?.next_scheduled_at ?? null);
       setLoading(false);
     })();
     return () => { cancel = true; };
-  }, []);
+  }, [subsetId]);
 
   const stats = useMemo(() => {
     const total = feedbacks.length;
