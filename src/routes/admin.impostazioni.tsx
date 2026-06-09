@@ -278,8 +278,14 @@ function ImpostazioniPage() {
     <div className="space-y-8">
       <div>
         <h2 className="font-serif text-3xl text-foreground">Impostazioni</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Notifiche, reset dati e info sistema.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Sottoinsiemi, notifiche, reset dati e info sistema. Le impostazioni di pianificazione e reset agiscono sul sottoinsieme corrente: <strong>{subset?.name ?? "—"}</strong>.
+        </p>
       </div>
+
+      {/* Sottoinsiemi */}
+      <SubsetsAdminSection subsets={subsets} onChange={refresh} />
+
 
       {/* Stato cron + prossima notifica */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
