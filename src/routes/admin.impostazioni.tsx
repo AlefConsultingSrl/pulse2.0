@@ -36,7 +36,7 @@ const DAY_LABELS: { key: DayKey; short: string }[] = [
 
 
 function ImpostazioniPage() {
-  const { current: subset, subsets, refresh } = useAdminSubset();
+  const { current: subset, subsets, allSubsets, isSuper, refresh } = useAdminSubset();
   const subsetId = subset?.id ?? null;
   const [loading, setLoading] = useState(true);
   const [appId, setAppId] = useState("");
@@ -283,8 +283,11 @@ function ImpostazioniPage() {
         </p>
       </div>
 
-      {/* Sottoinsiemi */}
-      <SubsetsAdminSection subsets={subsets} onChange={refresh} />
+      {/* Sottoinsiemi (solo super admin) */}
+      {isSuper && <SubsetsAdminSection subsets={subsets} onChange={refresh} />}
+
+      {/* Amministratori (solo super admin) */}
+      {isSuper && <AdminsSection allSubsets={allSubsets} />}
 
 
       {/* Stato cron + prossima notifica */}
