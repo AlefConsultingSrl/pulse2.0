@@ -39,7 +39,7 @@ export function CodeEntry({ onResolved }: { onResolved: () => void }) {
     <main className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-md flex-col items-center justify-center px-5">
       <header className="mb-8 text-center">
         <p className="text-xs font-medium uppercase tracking-widest text-secondary">Pulse</p>
-        <h1 className="mt-1 font-serif text-4xl text-primary">Benvenutə</h1>
+        <h1 className="mt-1 font-serif text-4xl text-primary">Inizia ora!</h1>
         <p className="mt-3 text-sm text-muted-foreground">
           Inserisci il codice fornito dal tuo referente per accedere al questionario.
         </p>
