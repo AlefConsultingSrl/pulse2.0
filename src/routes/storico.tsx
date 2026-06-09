@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { History, Download, ChevronDown, Loader2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { getUserCode } from "@/lib/user-identity";
-import type { Answer, Question } from "@/lib/questionnaire-types";
+
+import { getMyFeedback, type MyFeedbackItem } from "@/lib/storico.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/storico")({
@@ -16,13 +16,7 @@ export const Route = createFileRoute("/storico")({
   component: StoricoPage,
 });
 
-type FeedbackRow = {
-  id: string;
-  submitted_at: string;
-  questionnaire_id: string;
-  answers: Answer[];
-  questionnaire?: { name: string; questions: Question[] } | null;
-};
+type FeedbackRow = MyFeedbackItem;
 
 function StoricoPage() {
   const [loading, setLoading] = useState(true);
@@ -37,33 +31,15 @@ function StoricoPage() {
         setLoading(false);
         return;
       }
-      const { data: feedbacks } = await supabase
-        .from("feedback_responses")
-        .select("id, submitted_at, questionnaire_id, answers")
-        .eq("user_code", code)
-        .order("submitted_at", { ascending: false });
-      if (cancel) return;
-      const list = (feedbacks ?? []) as unknown as FeedbackRow[];
-
-      // Carica i questionari riferiti (senza join, con un IN).
-      const ids = Array.from(new Set(list.map((r) => r.questionnaire_id)));
-      if (ids.length > 0) {
-        const { data: qs } = await supabase
-          .from("questionnaires")
-          .select("id, name, questions")
-          .in("id", ids);
-        const map = new Map(
-          (qs ?? []).map((q) => [
-            q.id,
-            { name: q.name, questions: (q.questions as unknown as Question[]) ?? [] },
-          ]),
-        );
-        list.forEach((r) => {
-          r.questionnaire = map.get(r.questionnaire_id) ?? null;
-        });
+      try {
+        const list = await getMyFeedback({ data: { userCode: code } });
+        if (cancel) return;
+        setRows(list);
+      } catch (e) {
+        console.error("[storico] fetch error", e);
+      } finally {
+        if (!cancel) setLoading(false);
       }
-      setRows(list);
-      setLoading(false);
     })();
     return () => {
       cancel = true;
