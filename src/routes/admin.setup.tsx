@@ -27,6 +27,8 @@ export const Route = createFileRoute("/admin/setup")({
 
 
 function SetupPage() {
+  const { current: subset } = useAdminSubset();
+  const subsetId = subset?.id ?? null;
   const [loading, setLoading] = useState(true);
   const [questionnaireId, setQuestionnaireId] = useState<string | null>(null);
   const [questionnaireName, setQuestionnaireName] = useState("Questionario principale");
@@ -36,10 +38,15 @@ function SetupPage() {
   const [savingQ, setSavingQ] = useState(false);
 
   useEffect(() => {
+    if (!subsetId) return;
     let cancel = false;
+    setLoading(true);
+    setQuestionnaireId(null);
+    setQuestions([]);
     (async () => {
       const qRes = await supabase.from("questionnaires")
         .select("id, name, questions")
+        .eq("subset_id", subsetId)
         .eq("is_active", true)
         .order("created_at", { ascending: false })
         .limit(1)
@@ -49,11 +56,13 @@ function SetupPage() {
         setQuestionnaireId(qRes.data.id);
         setQuestionnaireName(qRes.data.name);
         setQuestions((qRes.data.questions as unknown as Question[]) ?? []);
+      } else {
+        setQuestionnaireName("Questionario principale");
       }
       setLoading(false);
     })();
     return () => { cancel = true; };
-  }, []);
+  }, [subsetId]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -92,6 +101,7 @@ function SetupPage() {
   };
 
   const saveQuestionnaire = async () => {
+    if (!subsetId) return;
     setSavingQ(true);
     let res;
     if (questionnaireId) {
@@ -103,6 +113,7 @@ function SetupPage() {
     } else {
       res = await supabase.from("questionnaires").insert({
         name: questionnaireName,
+        subset_id: subsetId,
         questions: questions as unknown as never,
         is_active: true,
       }).select().maybeSingle();
