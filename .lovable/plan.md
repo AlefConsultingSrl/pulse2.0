@@ -1,73 +1,35 @@
-# Sottoinsiemi (multi-tenant via codice)
 
-Introduco un'entità `subsets`: ogni sottoinsieme ha un codice univoco, un nome, propri questionari, propria pianificazione notifiche e proprie risposte. Gli utenti inseriscono il codice al primo accesso; gli admin scelgono un sottoinsieme da gestire (e possono crearne di nuovi).
+## Obiettivo
+Mostrare un pulsante "Scarica app" in alto a destra **solo** quando il sito è aperto da un browser mobile e **non** quando è già installato come PWA / aperto dalla "finta app".
 
-## 1. Database
+## Come rileviamo i casi
+- **Mobile vs desktop**: matchMedia `(max-width: 767px)` + check user agent (`/Android|iPhone|iPad|iPod/`). Riusiamo la logica già esistente in `useIsMobile` e `isIOS`/`isStandalone` di `PWAInstallBanner.tsx`.
+- **App installata (standalone)**: `window.matchMedia('(display-mode: standalone)').matches` oppure `navigator.standalone === true` (iOS). Se vero → non mostrare il pulsante.
 
-Nuova tabella `subsets`:
-- `id uuid pk`
-- `code text unique` (es. "TEAM-A", normalizzato uppercase)
-- `name text`
-- `created_at timestamptz`
+## Comportamento del pulsante
+- **Android / Chrome**: se disponibile l'evento `beforeinstallprompt` (già catturato in `PWAInstallBanner`), al click apriamo il prompt nativo di installazione.
+- **iOS Safari**: non esiste prompt nativo → al click apriamo un piccolo dialog con istruzioni ("Tocca Condividi → Aggiungi a Home").
+- **Fallback** (mobile senza prompt disponibile): stesso dialog istruzioni.
 
-Aggiungo `subset_id uuid not null references subsets(id) on delete cascade` a:
-- `questionnaires`
-- `notification_schedule` (ora una riga per sottoinsieme; rimuovo il vincolo "una sola schedule")
-- `feedback_responses`
+## Dove inserirlo
+- Nuovo componente `src/components/InstallAppButton.tsx` (floating top-right, `fixed top-3 right-3 z-40`, mobile only).
+- Montato in `src/routes/__root.tsx` dentro `RootComponent`, accanto a `PWAInstallBanner`. Escluso dalle route `/admin/*` (come già fatto per la bottom nav).
+- Non rimuoviamo `PWAInstallBanner` esistente; il nuovo pulsante è un'entry-point sempre disponibile in alto, il banner resta come prompt contestuale (oppure, se preferisci, lo nascondiamo — ditemi).
 
-Indici su `subset_id` per tutte e tre.
+## Stato condiviso
+Per evitare duplicazione della logica `beforeinstallprompt` tra banner e bottone, estraggo un piccolo hook `src/hooks/use-pwa-install.ts` che espone:
+- `canInstall` (mobile && !standalone)
+- `isStandalone`
+- `isIOS`
+- `promptInstall()` (usa `beforeinstallprompt` se disponibile, altrimenti apre dialog istruzioni)
 
-RLS:
-- `subsets`: select pubblico (serve per validare il codice), insert/update solo authenticated.
-- Gli altri filtri di RLS restano coerenti con quelli attuali.
+Sia `InstallAppButton` sia `PWAInstallBanner` lo consumano.
 
-**Dati esistenti**: creo un sottoinsieme "Legacy" con codice `LEGACY` e ci riassegno i record esistenti, così la migrazione non rompe nulla. Gli utenti però vedranno comunque la schermata di inserimento codice (localStorage svuotato del subset).
+## File toccati
+- nuovo: `src/hooks/use-pwa-install.ts`
+- nuovo: `src/components/InstallAppButton.tsx`
+- modificato: `src/components/PWAInstallBanner.tsx` (usa hook condiviso)
+- modificato: `src/routes/__root.tsx` (monta `<InstallAppButton />` fuori da `/admin`)
 
-## 2. Identità utente
-
-- Aggiungo `pulse:subset_code` e `pulse:subset_id` in localStorage (oltre al `user_code` già presente).
-- Nuova route `/`: se subset mancante → schermata "Inserisci codice"; altrimenti carica il questionario attivo **di quel sottoinsieme**.
-- Server function pubblica `resolveSubsetByCode({ code })` → ritorna `{ id, name }` o errore.
-- `getMyFeedback` accetta anche `subsetId` per filtrare.
-- Submit feedback include `subset_id`.
-
-## 3. Admin
-
-- Nuovo contesto `AdminSubsetContext` (selezione persistita in localStorage `pulse:admin_subset_id`).
-- In `AdminShell` aggiungo un selettore in alto: dropdown con tutti i sottoinsiemi + bottone "Nuovo sottoinsieme" (apre dialog con campi code + name).
-- Se non c'è selezione, redirect a una schermata di scelta sottoinsieme.
-- Pagine admin filtrate per il sottoinsieme attivo:
-  - `admin.setup`: blocco domande del sottoinsieme.
-  - `admin.dashboard`, `admin.risposte`: stats/risposte filtrate.
-  - `admin.impostazioni`: pianificazione notifiche del sottoinsieme + sezione "Sottoinsiemi" (lista con codici, crea, rinomina, elimina).
-
-## 4. Notifiche
-
-- `send-notifications` e `cron-tick` iterano su tutti i sottoinsiemi con schedule attiva (non più una sola riga).
-- `calculate-next-notification` riceve `subset_id`.
-
-## 5. File toccati
-
-**Nuovi**
-- `src/lib/subsets.functions.ts` (resolveSubsetByCode, listSubsets, createSubset, updateSubset, deleteSubset)
-- `src/components/admin/AdminSubsetContext.tsx`
-- `src/components/admin/SubsetSelector.tsx`
-- `src/components/CodeEntry.tsx` (schermata inserimento codice utente)
-
-**Modificati**
-- `src/routes/index.tsx` (gate codice)
-- `src/routes/storico.tsx`
-- `src/routes/admin.*` (tutte le pagine: filtro per subset)
-- `src/components/admin/AdminShell.tsx` (selettore)
-- `src/lib/storico.functions.ts`, `src/lib/user-identity.ts`
-- `supabase/functions/cron-tick/index.ts`, `send-notifications/index.ts`, `calculate-next-notification/index.ts`
-
-## 6. Ordine di esecuzione
-
-1. Migrazione DB (richiede approvazione utente).
-2. Server functions sottoinsiemi.
-3. Schermata codice utente + integrazione storico/submit.
-4. Selettore admin + filtri su tutte le pagine admin.
-5. Adattamento edge functions notifiche.
-
-Procedo con la migrazione DB come primo passo?
+## Nota importante (PWA)
+"Scaricare l'app" su web = aggiungere alla home screen tramite manifest (già presente in `public/manifest.webmanifest`). Non è uno store install; è il comportamento standard PWA — coerente con quanto già fatto nel progetto.
