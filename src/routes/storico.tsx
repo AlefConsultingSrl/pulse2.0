@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { History, Download, ChevronDown, Loader2 } from "lucide-react";
 import { getUserCode } from "@/lib/user-identity";
-import type { Answer, Question } from "@/lib/questionnaire-types";
+
 import { getMyFeedback, type MyFeedbackItem } from "@/lib/storico.functions";
 import { cn } from "@/lib/utils";
 
