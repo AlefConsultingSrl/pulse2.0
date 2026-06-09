@@ -670,11 +670,13 @@ function AdminsSection({ allSubsets }: { allSubsets: Subset[] }) {
   const [admins, setAdmins] = useState<AdminMember[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     const { data: session } = await supabase.auth.getSession();
     const token = session.session?.access_token;
     if (!token) return;
+    setCurrentUserId(session.session?.user.id ?? null);
     try {
       const rows = await listAdmins({ data: { accessToken: token } });
       setAdmins(rows);
