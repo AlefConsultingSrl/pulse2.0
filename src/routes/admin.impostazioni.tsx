@@ -562,3 +562,101 @@ function InfoBox({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+import type { Subset } from "@/lib/subsets.functions";
+
+function SubsetsAdminSection({
+  subsets, onChange,
+}: { subsets: Subset[]; onChange: () => Promise<Subset[]> | void }) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editCode, setEditCode] = useState("");
+  const [editName, setEditName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const startEdit = (s: Subset) => {
+    setEditingId(s.id);
+    setEditCode(s.code);
+    setEditName(s.name);
+  };
+  const cancelEdit = () => { setEditingId(null); setEditCode(""); setEditName(""); };
+
+  const saveEdit = async () => {
+    if (!editingId) return;
+    setBusy(true);
+    try {
+      await updateSubset({ data: { id: editingId, code: editCode.trim().toUpperCase(), name: editName.trim() } });
+      await onChange();
+      cancelEdit();
+    } catch (e) {
+      alert("Errore: " + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeRow = async (s: Subset) => {
+    if (!confirm(`Eliminare il sottoinsieme "${s.name}" (${s.code})? Verranno cancellati anche tutti i questionari, risposte e pianificazione collegati. Irreversibile.`)) return;
+    setBusy(true);
+    try {
+      await deleteSubset({ data: { id: s.id } });
+      await onChange();
+    } catch (e) {
+      alert("Errore: " + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
+      <div className="mb-4 flex items-center gap-2">
+        <Layers className="h-4 w-4 text-secondary" />
+        <h3 className="font-serif text-xl text-foreground">Sottoinsiemi</h3>
+      </div>
+      <p className="mb-3 text-xs text-muted-foreground">
+        Per creare un nuovo sottoinsieme usa il pulsante "Nuovo" in alto a destra. Qui puoi rinominare o eliminare quelli esistenti.
+      </p>
+      <ul className="divide-y divide-border">
+        {subsets.map((s) => {
+          const editing = editingId === s.id;
+          return (
+            <li key={s.id} className="flex flex-wrap items-center gap-3 py-2.5">
+              {editing ? (
+                <>
+                  <input
+                    value={editCode}
+                    onChange={(e) => setEditCode(e.target.value.toUpperCase())}
+                    className="w-28 rounded-md border border-input bg-background px-2 py-1.5 font-mono text-xs"
+                  />
+                  <input
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="flex-1 rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+                  />
+                  <button onClick={saveEdit} disabled={busy} className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+                    Salva
+                  </button>
+                  <button onClick={cancelEdit} disabled={busy} className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted">
+                    Annulla
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="rounded bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">{s.code}</span>
+                  <span className="flex-1 text-sm text-foreground">{s.name}</span>
+                  <button onClick={() => startEdit(s)} className="rounded p-1.5 text-muted-foreground hover:bg-muted" aria-label="Modifica">
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button onClick={() => removeRow(s)} disabled={busy} className="rounded p-1.5 text-destructive hover:bg-destructive/10" aria-label="Elimina">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
