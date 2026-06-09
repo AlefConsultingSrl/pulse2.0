@@ -34,7 +34,7 @@ export const getMyFeedback = createServerFn({ method: "POST" })
     const list = feedbacks ?? [];
     const ids = Array.from(new Set(list.map((r) => r.questionnaire_id)));
 
-    const questionnaires = new Map<string, { name: string; questions: unknown[] }>();
+    const questionnaires = new Map<string, { name: string; questions: Question[] }>();
     if (ids.length > 0) {
       const { data: qs, error: qErr } = await supabaseAdmin
         .from("questionnaires")
@@ -44,16 +44,17 @@ export const getMyFeedback = createServerFn({ method: "POST" })
       for (const q of qs ?? []) {
         questionnaires.set(q.id, {
           name: q.name,
-          questions: (q.questions as unknown[]) ?? [],
+          questions: (q.questions as unknown as Question[]) ?? [],
         });
       }
     }
 
-    return list.map((r) => ({
+    const result: MyFeedbackItem[] = list.map((r) => ({
       id: r.id,
       submitted_at: r.submitted_at,
       questionnaire_id: r.questionnaire_id,
-      answers: (r.answers as unknown[]) ?? [],
+      answers: (r.answers as unknown as Answer[]) ?? [],
       questionnaire: questionnaires.get(r.questionnaire_id) ?? null,
     }));
+    return result;
   });
