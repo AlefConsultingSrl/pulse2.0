@@ -1,5 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { Answer, Question } from "@/lib/questionnaire-types";
+
+export type MyFeedbackItem = {
+  id: string;
+  submitted_at: string;
+  questionnaire_id: string;
+  answers: Answer[];
+  questionnaire: { name: string; questions: Question[] } | null;
+};
 
 const inputSchema = z.object({
   userCode: z
