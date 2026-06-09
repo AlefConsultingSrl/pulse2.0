@@ -27,7 +27,7 @@ function ProfiloPage() {
   // Push state
   const [pushAvailable, setPushAvailable] = useState(false);
   const [pushChecking, setPushChecking] = useState(true);
-  const [pushOn, setPushOn] = useState(false);
+  const [pushOn, setPushOn] = useState(true);
   const [pushBusy, setPushBusy] = useState(false);
 
   useEffect(() => {
@@ -39,7 +39,16 @@ function ProfiloPage() {
     (async () => {
       const ok = await initOneSignal();
       setPushAvailable(ok);
-      if (ok) setPushOn(await isPushOptedIn());
+      if (ok) {
+        const alreadyRequested = localStorage.getItem("pulse_push_requested");
+        if (!alreadyRequested) {
+          localStorage.setItem("pulse_push_requested", "1");
+          const success = await setPushOptIn(true);
+          setPushOn(success);
+        } else {
+          setPushOn(await isPushOptedIn());
+        }
+      }
       setPushChecking(false);
     })();
   }, []);
