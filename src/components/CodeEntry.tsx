@@ -2,6 +2,7 @@ import { useState } from "react";
 import { KeyRound, Loader2 } from "lucide-react";
 import { resolveSubsetByCode } from "@/lib/subsets.functions";
 import { setUserSubset } from "@/lib/user-identity";
+import { syncSubsetTag } from "@/lib/onesignal";
 
 export function CodeEntry({ onResolved }: { onResolved: () => void }) {
   const [code, setCode] = useState("");
