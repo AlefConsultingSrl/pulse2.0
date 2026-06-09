@@ -173,6 +173,28 @@ function ProfiloPage() {
         </div>
       </div>
 
+      {/* Sottoinsieme corrente + logout */}
+      <div className="mb-4 rounded-xl border border-border bg-card p-5 shadow-soft">
+        <div className="flex items-start gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted">
+            <KeyRound className="h-6 w-6 text-secondary" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs uppercase tracking-wider text-muted-foreground">Gruppo attivo</p>
+            <p className="truncate text-sm font-medium text-foreground">
+              {subsetName ? `${subsetName} · ` : ""}
+              <span className="font-mono text-xs text-muted-foreground">{subsetCode || "—"}</span>
+            </p>
+            <button
+              onClick={handleChangeSubset}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+            >
+              <LogOut className="h-3.5 w-3.5" /> Esci e inserisci un altro codice
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* Privacy */}
       <p className="px-1 text-xs leading-relaxed text-muted-foreground">
         I tuoi feedback sono anonimi. Il tuo nome è visibile solo a te su questo dispositivo.
