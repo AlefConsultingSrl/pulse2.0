@@ -94,11 +94,11 @@ function QuestionariPage() {
   return <QuestionnaireRunner q={questionnaire} subsetId={subset.id} />;
 }
 
-function EmptyState() {
+function EmptyState({ subsetName }: { subsetName: string }) {
   return (
     <main className="mx-auto max-w-md px-5 pt-10">
       <header className="mb-8">
-        <p className="text-xs font-medium uppercase tracking-widest text-secondary">Pulse</p>
+        <p className="text-xs font-medium uppercase tracking-widest text-secondary">Pulse · {subsetName}</p>
         <h1 className="mt-1 font-serif text-4xl text-primary">Questionario</h1>
       </header>
       <div className="rounded-xl border border-border bg-card p-8 text-center shadow-soft">
@@ -114,7 +114,7 @@ function EmptyState() {
   );
 }
 
-function QuestionnaireRunner({ q }: { q: ActiveQuestionnaire }) {
+function QuestionnaireRunner({ q, subsetId }: { q: ActiveQuestionnaire; subsetId: string }) {
   const [idx, setIdx] = useState(0);
   const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
