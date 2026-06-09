@@ -670,11 +670,13 @@ function AdminsSection({ allSubsets }: { allSubsets: Subset[] }) {
   const [admins, setAdmins] = useState<AdminMember[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     const { data: session } = await supabase.auth.getSession();
     const token = session.session?.access_token;
     if (!token) return;
+    setCurrentUserId(session.session?.user.id ?? null);
     try {
       const rows = await listAdmins({ data: { accessToken: token } });
       setAdmins(rows);
@@ -742,21 +744,27 @@ function AdminsSection({ allSubsets }: { allSubsets: Subset[] }) {
         <div className="flex justify-center py-6"><Loader2 className="h-4 w-4 animate-spin text-secondary" /></div>
       ) : (
         <ul className="divide-y divide-border">
-          {admins.map((a) => (
+          {admins.map((a) => {
+            const isSelf = a.user_id === currentUserId;
+            return (
             <li key={a.user_id} className="flex flex-wrap items-center gap-3 py-3">
               <div className="flex-1 min-w-[180px]">
-                <p className="text-sm font-medium text-foreground">{a.email ?? "(email mancante)"}</p>
+                <p className="text-sm font-medium text-foreground">
+                  {a.email ?? "(email mancante)"}
+                  {isSelf && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">tu</span>}
+                </p>
                 <p className="text-[11px] text-muted-foreground">Aggiunto {new Date(a.created_at).toLocaleDateString("it-IT")}</p>
               </div>
               <select
                 value={a.role === "super" ? "__super" : (a.subset_id ?? "")}
-                disabled={busyId === a.user_id}
+                disabled={busyId === a.user_id || isSelf}
+                title={isSelf ? "Non puoi modificare il tuo stesso ruolo" : undefined}
                 onChange={(e) => {
                   const v = e.target.value;
                   if (v === "__super") onChangeRole(a, "super", null);
                   else onChangeRole(a, "sub", v);
                 }}
-                className="rounded-md border border-input bg-background px-2 py-1.5 text-xs"
+                className="rounded-md border border-input bg-background px-2 py-1.5 text-xs disabled:opacity-60"
               >
                 <option value="__super">Super admin (tutti)</option>
                 {allSubsets.map((s) => (
@@ -765,14 +773,16 @@ function AdminsSection({ allSubsets }: { allSubsets: Subset[] }) {
               </select>
               <button
                 onClick={() => onDelete(a)}
-                disabled={busyId === a.user_id}
+                disabled={busyId === a.user_id || isSelf}
+                title={isSelf ? "Non puoi eliminare te stesso" : undefined}
                 className="rounded p-1.5 text-destructive hover:bg-destructive/10 disabled:opacity-40"
                 aria-label="Elimina admin"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </li>
-          ))}
+            );
+          })}
           {admins.length === 0 && (
             <li className="py-4 text-sm text-muted-foreground">Nessun admin oltre a te.</li>
           )}

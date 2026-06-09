@@ -157,6 +157,7 @@ export const updateAdmin = createServerFn({ method: "POST" })
     if (!user) throw new Error("Non autenticato.");
     const row = await ensureAdminRow(user.id);
     if (!row || row.role !== "super") throw new Error("Solo super admin.");
+    if (data.userId === user.id) throw new Error("Non puoi modificare il tuo stesso ruolo.");
     if (data.role === "sub" && !data.subsetId) throw new Error("I sub admin devono avere un sottoinsieme.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
