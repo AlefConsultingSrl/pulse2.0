@@ -181,6 +181,7 @@ function QuestionnaireRunner({ q, subsetId }: { q: ActiveQuestionnaire; subsetId
       });
     const { error } = await supabase.from("feedback_responses").insert({
       questionnaire_id: q.id,
+      subset_id: subsetId,
       user_code: getUserCode(),
       answers: payload as unknown as never,
     });
