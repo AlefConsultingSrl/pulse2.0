@@ -21,7 +21,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { loading, subsets, current, setCurrent, refresh } = useAdminSubset();
+  const { loading, subsets, current, isSuper, setCurrent, refresh } = useAdminSubset();
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -145,16 +145,24 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               loading={loading}
               subsets={subsets}
               current={current}
+              canCreate={isSuper}
               onSelect={(id) => setCurrent(id)}
               onCreate={() => setShowCreate(true)}
             />
+
 
             {loading ? (
               <div className="flex justify-center py-20">
                 <Loader2 className="h-6 w-6 animate-spin text-secondary" />
               </div>
             ) : subsets.length === 0 ? (
-              <EmptySubsetsState onCreate={() => setShowCreate(true)} />
+              isSuper ? (
+                <EmptySubsetsState onCreate={() => setShowCreate(true)} />
+              ) : (
+                <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground shadow-soft">
+                  Non hai ancora un sottoinsieme assegnato. Contatta un super admin.
+                </div>
+              )
             ) : !current ? (
               <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground shadow-soft">
                 Seleziona un sottoinsieme per continuare.
@@ -182,11 +190,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 }
 
 function SubsetBar({
-  loading, subsets, current, onSelect, onCreate,
+  loading, subsets, current, canCreate, onSelect, onCreate,
 }: {
   loading: boolean;
   subsets: ReturnType<typeof useAdminSubset>["subsets"];
   current: ReturnType<typeof useAdminSubset>["current"];
+  canCreate: boolean;
   onSelect: (id: string) => void;
   onCreate: () => void;
 }) {
@@ -233,12 +242,14 @@ function SubsetBar({
             </div>
           </>
         )}
-        <button
-          onClick={onCreate}
-          className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-        >
-          <Plus className="h-3.5 w-3.5" /> Nuovo
-        </button>
+        {canCreate && (
+          <button
+            onClick={onCreate}
+            className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            <Plus className="h-3.5 w-3.5" /> Nuovo
+          </button>
+        )}
       </div>
     </div>
   );
