@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { User, Save, Check, Copy, Bell, BellOff, Loader2 } from "lucide-react";
-import { getUserAlias, getUserCode, setUserAlias } from "@/lib/user-identity";
+import { User, Save, Check, Copy, Bell, BellOff, Loader2, LogOut, KeyRound } from "lucide-react";
+import { getUserAlias, getUserCode, setUserAlias, getUserSubset, clearUserSubset } from "@/lib/user-identity";
 import { initOneSignal, isPushOptedIn, setPushOptIn } from "@/lib/onesignal";
 import { Switch } from "@/components/ui/switch";
 
@@ -16,8 +16,11 @@ export const Route = createFileRoute("/profilo")({
 });
 
 function ProfiloPage() {
+  const navigate = useNavigate();
   const [alias, setAlias] = useState("");
   const [code, setCode] = useState("");
+  const [subsetCode, setSubsetCode] = useState<string>("");
+  const [subsetName, setSubsetName] = useState<string>("");
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -30,6 +33,9 @@ function ProfiloPage() {
   useEffect(() => {
     setCode(getUserCode());
     setAlias(getUserAlias());
+    const s = getUserSubset();
+    setSubsetCode(s?.code ?? "");
+    setSubsetName(s?.name ?? "");
     (async () => {
       const ok = await initOneSignal();
       setPushAvailable(ok);
@@ -37,6 +43,12 @@ function ProfiloPage() {
       setPushChecking(false);
     })();
   }, []);
+
+  const handleChangeSubset = () => {
+    if (!confirm("Vuoi uscire e reinserire un nuovo codice di accesso? Il tuo codice anonimo e le tue risposte restano salvate.")) return;
+    clearUserSubset();
+    navigate({ to: "/" });
+  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
