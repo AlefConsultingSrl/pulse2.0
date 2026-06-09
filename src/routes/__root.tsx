@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import appCss from "../styles.css?url";
 import { UserBottomNav } from "@/components/UserBottomNav";
 import { PWAInstallBanner } from "@/components/PWAInstallBanner";
+import { InstallAppButton } from "@/components/InstallAppButton";
 import { AltaFooter } from "@/components/AltaFooter";
 import { getUserCode } from "@/lib/user-identity";
 
@@ -112,6 +113,7 @@ function RootComponent() {
       </div>
       <AltaFooter />
       <PWAInstallBanner />
+      <InstallAppButton />
       <UserBottomNav />
     </div>
   );
