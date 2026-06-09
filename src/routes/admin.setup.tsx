@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Question } from "@/lib/questionnaire-types";
 import { makeEmptyQuestion } from "@/lib/questionnaire-types";
 import { cn } from "@/lib/utils";
+import { useAdminSubset } from "@/components/admin/AdminSubsetContext";
 
 
 export const Route = createFileRoute("/admin/setup")({
