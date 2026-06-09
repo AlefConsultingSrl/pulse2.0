@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { User, Save, Check, Copy, Bell, BellOff, Loader2 } from "lucide-react";
-import { getUserAlias, getUserCode, setUserAlias } from "@/lib/user-identity";
+import { User, Save, Check, Copy, Bell, BellOff, Loader2, LogOut, KeyRound } from "lucide-react";
+import { getUserAlias, getUserCode, setUserAlias, getUserSubset, clearUserSubset } from "@/lib/user-identity";
 import { initOneSignal, isPushOptedIn, setPushOptIn } from "@/lib/onesignal";
 import { Switch } from "@/components/ui/switch";
 
@@ -16,8 +16,11 @@ export const Route = createFileRoute("/profilo")({
 });
 
 function ProfiloPage() {
+  const navigate = useNavigate();
   const [alias, setAlias] = useState("");
   const [code, setCode] = useState("");
+  const [subsetCode, setSubsetCode] = useState<string>("");
+  const [subsetName, setSubsetName] = useState<string>("");
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -30,6 +33,9 @@ function ProfiloPage() {
   useEffect(() => {
     setCode(getUserCode());
     setAlias(getUserAlias());
+    const s = getUserSubset();
+    setSubsetCode(s?.code ?? "");
+    setSubsetName(s?.name ?? "");
     (async () => {
       const ok = await initOneSignal();
       setPushAvailable(ok);
@@ -37,6 +43,12 @@ function ProfiloPage() {
       setPushChecking(false);
     })();
   }, []);
+
+  const handleChangeSubset = () => {
+    if (!confirm("Vuoi uscire e reinserire un nuovo codice di accesso? Il tuo codice anonimo e le tue risposte restano salvate.")) return;
+    clearUserSubset();
+    navigate({ to: "/" });
+  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,6 +169,28 @@ function ProfiloPage() {
                 Le notifiche non sono ancora configurate dall'amministratore.
               </p>
             )}
+          </div>
+        </div>
+      </div>
+
+      {/* Sottoinsieme corrente + logout */}
+      <div className="mb-4 rounded-xl border border-border bg-card p-5 shadow-soft">
+        <div className="flex items-start gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted">
+            <KeyRound className="h-6 w-6 text-secondary" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs uppercase tracking-wider text-muted-foreground">Gruppo attivo</p>
+            <p className="truncate text-sm font-medium text-foreground">
+              {subsetName ? `${subsetName} · ` : ""}
+              <span className="font-mono text-xs text-muted-foreground">{subsetCode || "—"}</span>
+            </p>
+            <button
+              onClick={handleChangeSubset}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+            >
+              <LogOut className="h-3.5 w-3.5" /> Esci e inserisci un altro codice
+            </button>
           </div>
         </div>
       </div>

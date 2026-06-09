@@ -14,6 +14,38 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_members: {
+        Row: {
+          created_at: string
+          id: string
+          role: string
+          subset_id: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: string
+          subset_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: string
+          subset_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_members_subset_id_fkey"
+            columns: ["subset_id"]
+            isOneToOne: false
+            referencedRelation: "subsets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       feedback_responses: {
         Row: {
           answers: Json
@@ -214,6 +246,7 @@ export type Database = {
       }
     }
     Functions: {
+      is_super_admin: { Args: { _uid: string }; Returns: boolean }
       pulse_cron_disable: { Args: never; Returns: undefined }
       pulse_cron_enable: { Args: never; Returns: undefined }
       pulse_cron_is_active: { Args: never; Returns: boolean }

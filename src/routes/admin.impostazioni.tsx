@@ -3,10 +3,13 @@ import { useEffect, useState, useCallback } from "react";
 import {
   Loader2, Save, Send, Trash2, AlertTriangle, BellRing, KeyRound,
   Info, RefreshCw, Clock, CheckCircle2, XCircle, Power, CalendarDays, Layers, Pencil,
+  ShieldCheck, UserPlus, X as XIcon,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminSubset } from "@/components/admin/AdminSubsetContext";
 import { deleteSubset, updateSubset } from "@/lib/subsets.functions";
+import { listAdmins, createAdmin, updateAdmin, deleteAdmin, type AdminMember } from "@/lib/admins.functions";
+import type { Subset } from "@/lib/subsets.functions";
 
 export const Route = createFileRoute("/admin/impostazioni")({
   head: () => ({ meta: [{ title: "Pulse — Impostazioni" }] }),
@@ -36,7 +39,7 @@ const DAY_LABELS: { key: DayKey; short: string }[] = [
 
 
 function ImpostazioniPage() {
-  const { current: subset, subsets, refresh } = useAdminSubset();
+  const { current: subset, subsets, allSubsets, isSuper, refresh } = useAdminSubset();
   const subsetId = subset?.id ?? null;
   const [loading, setLoading] = useState(true);
   const [appId, setAppId] = useState("");
@@ -283,8 +286,11 @@ function ImpostazioniPage() {
         </p>
       </div>
 
-      {/* Sottoinsiemi */}
-      <SubsetsAdminSection subsets={subsets} onChange={refresh} />
+      {/* Sottoinsiemi (solo super admin) */}
+      {isSuper && <SubsetsAdminSection subsets={subsets} onChange={refresh} />}
+
+      {/* Amministratori (solo super admin) */}
+      {isSuper && <AdminsSection allSubsets={allSubsets} />}
 
 
       {/* Stato cron + prossima notifica */}
@@ -563,7 +569,6 @@ function InfoBox({ label, value }: { label: string; value: string }) {
   );
 }
 
-import type { Subset } from "@/lib/subsets.functions";
 
 function SubsetsAdminSection({
   subsets, onChange,
@@ -659,4 +664,229 @@ function SubsetsAdminSection({
     </section>
   );
 }
+
+function AdminsSection({ allSubsets }: { allSubsets: Subset[] }) {
+  const [loading, setLoading] = useState(true);
+  const [admins, setAdmins] = useState<AdminMember[]>([]);
+  const [showCreate, setShowCreate] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    const { data: session } = await supabase.auth.getSession();
+    const token = session.session?.access_token;
+    if (!token) return;
+    try {
+      const rows = await listAdmins({ data: { accessToken: token } });
+      setAdmins(rows);
+    } catch (e) {
+      console.error("[admins] list", e);
+    }
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      await reload();
+      setLoading(false);
+    })();
+  }, [reload]);
+
+  const onDelete = async (a: AdminMember) => {
+    if (!confirm(`Eliminare l'admin "${a.email ?? a.user_id}"? L'account verrà rimosso.`)) return;
+    const { data: session } = await supabase.auth.getSession();
+    const token = session.session?.access_token;
+    if (!token) return;
+    setBusyId(a.user_id);
+    try {
+      await deleteAdmin({ data: { accessToken: token, userId: a.user_id } });
+      await reload();
+    } catch (e) {
+      alert("Errore: " + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const onChangeRole = async (a: AdminMember, role: "super" | "sub", subsetId: string | null) => {
+    const { data: session } = await supabase.auth.getSession();
+    const token = session.session?.access_token;
+    if (!token) return;
+    setBusyId(a.user_id);
+    try {
+      await updateAdmin({ data: { accessToken: token, userId: a.user_id, role, subsetId } });
+      await reload();
+    } catch (e) {
+      alert("Errore: " + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 text-secondary" />
+          <h3 className="font-serif text-xl text-foreground">Amministratori</h3>
+        </div>
+        <button
+          onClick={() => setShowCreate(true)}
+          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+        >
+          <UserPlus className="h-3.5 w-3.5" /> Nuovo admin
+        </button>
+      </div>
+      <p className="mb-3 text-xs text-muted-foreground">
+        I <strong>super admin</strong> vedono e gestiscono tutti i sottoinsiemi. I <strong>sub admin</strong> accedono solo al sottoinsieme assegnato.
+      </p>
+      {loading ? (
+        <div className="flex justify-center py-6"><Loader2 className="h-4 w-4 animate-spin text-secondary" /></div>
+      ) : (
+        <ul className="divide-y divide-border">
+          {admins.map((a) => (
+            <li key={a.user_id} className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex-1 min-w-[180px]">
+                <p className="text-sm font-medium text-foreground">{a.email ?? "(email mancante)"}</p>
+                <p className="text-[11px] text-muted-foreground">Aggiunto {new Date(a.created_at).toLocaleDateString("it-IT")}</p>
+              </div>
+              <select
+                value={a.role === "super" ? "__super" : (a.subset_id ?? "")}
+                disabled={busyId === a.user_id}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "__super") onChangeRole(a, "super", null);
+                  else onChangeRole(a, "sub", v);
+                }}
+                className="rounded-md border border-input bg-background px-2 py-1.5 text-xs"
+              >
+                <option value="__super">Super admin (tutti)</option>
+                {allSubsets.map((s) => (
+                  <option key={s.id} value={s.id}>Sub · {s.code} — {s.name}</option>
+                ))}
+              </select>
+              <button
+                onClick={() => onDelete(a)}
+                disabled={busyId === a.user_id}
+                className="rounded p-1.5 text-destructive hover:bg-destructive/10 disabled:opacity-40"
+                aria-label="Elimina admin"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </li>
+          ))}
+          {admins.length === 0 && (
+            <li className="py-4 text-sm text-muted-foreground">Nessun admin oltre a te.</li>
+          )}
+        </ul>
+      )}
+      {showCreate && (
+        <CreateAdminDialog
+          allSubsets={allSubsets}
+          onClose={() => setShowCreate(false)}
+          onCreated={async () => { setShowCreate(false); await reload(); }}
+        />
+      )}
+    </section>
+  );
+}
+
+function CreateAdminDialog({
+  allSubsets, onClose, onCreated,
+}: { allSubsets: Subset[]; onClose: () => void; onCreated: () => void | Promise<void> }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState<"super" | "sub">("sub");
+  const [subsetId, setSubsetId] = useState<string>(allSubsets[0]?.id ?? "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr(null);
+    if (password.length < 8) { setErr("Password minima: 8 caratteri."); return; }
+    if (role === "sub" && !subsetId) { setErr("Seleziona un sottoinsieme."); return; }
+    const { data: session } = await supabase.auth.getSession();
+    const token = session.session?.access_token;
+    if (!token) { setErr("Sessione scaduta."); return; }
+    setBusy(true);
+    try {
+      await createAdmin({
+        data: {
+          accessToken: token,
+          email: email.trim(),
+          password,
+          role,
+          subsetId: role === "sub" ? subsetId : null,
+        },
+      });
+      await onCreated();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4">
+      <form onSubmit={submit} className="w-full max-w-md rounded-t-xl bg-card p-5 shadow-elegant sm:rounded-xl">
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="font-serif text-xl text-foreground">Nuovo admin</h3>
+          <button type="button" onClick={onClose} aria-label="Chiudi"><XIcon className="h-5 w-5 text-muted-foreground" /></button>
+        </div>
+        <div className="space-y-4">
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">Email</label>
+            <input
+              type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
+              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">Password iniziale</label>
+            <input
+              type="text" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)}
+              placeholder="Almeno 8 caratteri"
+              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm"
+            />
+            <p className="mt-1 text-[11px] text-muted-foreground">Comunicagliela tu — non riceverà email di conferma.</p>
+          </div>
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">Ruolo</label>
+            <div className="mt-2 flex gap-2">
+              <button type="button" onClick={() => setRole("sub")}
+                className={`flex-1 rounded-md border px-3 py-2 text-sm ${role === "sub" ? "border-secondary bg-secondary text-secondary-foreground" : "border-border bg-card text-muted-foreground hover:bg-muted"}`}>
+                Sub admin
+              </button>
+              <button type="button" onClick={() => setRole("super")}
+                className={`flex-1 rounded-md border px-3 py-2 text-sm ${role === "super" ? "border-secondary bg-secondary text-secondary-foreground" : "border-border bg-card text-muted-foreground hover:bg-muted"}`}>
+                Super admin
+              </button>
+            </div>
+          </div>
+          {role === "sub" && (
+            <div>
+              <label className="text-xs uppercase tracking-wider text-muted-foreground">Sottoinsieme assegnato</label>
+              <select
+                value={subsetId} onChange={(e) => setSubsetId(e.target.value)}
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="">— seleziona —</option>
+                {allSubsets.map((s) => (
+                  <option key={s.id} value={s.id}>{s.code} — {s.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          {err && <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">{err}</p>}
+        </div>
+        <div className="mt-6 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted">Annulla</button>
+          <button type="submit" disabled={busy} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Crea
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 
