@@ -76,7 +76,7 @@ export function CodeEntry({ onResolved }: { onResolved: () => void }) {
           className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
         >
           {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          Inizia ora!
+          Accedi
         </button>
       </form>
 
