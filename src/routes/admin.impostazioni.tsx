@@ -2,9 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import {
   Loader2, Save, Send, Trash2, AlertTriangle, BellRing, KeyRound,
-  Info, RefreshCw, Clock, CheckCircle2, XCircle, Power, CalendarDays,
+  Info, RefreshCw, Clock, CheckCircle2, XCircle, Power, CalendarDays, Layers, Pencil,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAdminSubset } from "@/components/admin/AdminSubsetContext";
+import { deleteSubset, updateSubset } from "@/lib/subsets.functions";
 
 export const Route = createFileRoute("/admin/impostazioni")({
   head: () => ({ meta: [{ title: "Pulse — Impostazioni" }] }),
