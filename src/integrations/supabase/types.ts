@@ -20,6 +20,7 @@ export type Database = {
           id: string
           questionnaire_id: string
           submitted_at: string
+          subset_id: string
           user_code: string
         }
         Insert: {
@@ -27,6 +28,7 @@ export type Database = {
           id?: string
           questionnaire_id: string
           submitted_at?: string
+          subset_id: string
           user_code: string
         }
         Update: {
@@ -34,6 +36,7 @@ export type Database = {
           id?: string
           questionnaire_id?: string
           submitted_at?: string
+          subset_id?: string
           user_code?: string
         }
         Relationships: [
@@ -42,6 +45,13 @@ export type Database = {
             columns: ["questionnaire_id"]
             isOneToOne: false
             referencedRelation: "questionnaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_responses_subset_id_fkey"
+            columns: ["subset_id"]
+            isOneToOne: false
+            referencedRelation: "subsets"
             referencedColumns: ["id"]
           },
         ]
@@ -77,6 +87,7 @@ export type Database = {
           next_scheduled_at: string | null
           notification_message: string
           notification_title: string
+          subset_id: string
           time_window_end: string
           time_window_start: string
         }
@@ -89,6 +100,7 @@ export type Database = {
           next_scheduled_at?: string | null
           notification_message?: string
           notification_title?: string
+          subset_id: string
           time_window_end?: string
           time_window_start?: string
         }
@@ -101,10 +113,19 @@ export type Database = {
           next_scheduled_at?: string | null
           notification_message?: string
           notification_title?: string
+          subset_id?: string
           time_window_end?: string
           time_window_start?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "notification_schedule_subset_id_fkey"
+            columns: ["subset_id"]
+            isOneToOne: false
+            referencedRelation: "subsets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       onesignal_config: {
         Row: {
@@ -134,6 +155,7 @@ export type Database = {
           is_active: boolean
           name: string
           questions: Json
+          subset_id: string
         }
         Insert: {
           created_at?: string
@@ -141,6 +163,7 @@ export type Database = {
           is_active?: boolean
           name: string
           questions?: Json
+          subset_id: string
         }
         Update: {
           created_at?: string
@@ -148,6 +171,36 @@ export type Database = {
           is_active?: boolean
           name?: string
           questions?: Json
+          subset_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "questionnaires_subset_id_fkey"
+            columns: ["subset_id"]
+            isOneToOne: false
+            referencedRelation: "subsets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subsets: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          name?: string
         }
         Relationships: []
       }

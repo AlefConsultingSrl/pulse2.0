@@ -2,9 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import {
   Loader2, Save, Send, Trash2, AlertTriangle, BellRing, KeyRound,
-  Info, RefreshCw, Clock, CheckCircle2, XCircle, Power, CalendarDays,
+  Info, RefreshCw, Clock, CheckCircle2, XCircle, Power, CalendarDays, Layers, Pencil,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAdminSubset } from "@/components/admin/AdminSubsetContext";
+import { deleteSubset, updateSubset } from "@/lib/subsets.functions";
 
 export const Route = createFileRoute("/admin/impostazioni")({
   head: () => ({ meta: [{ title: "Pulse — Impostazioni" }] }),
@@ -34,6 +36,8 @@ const DAY_LABELS: { key: DayKey; short: string }[] = [
 
 
 function ImpostazioniPage() {
+  const { current: subset, subsets, refresh } = useAdminSubset();
+  const subsetId = subset?.id ?? null;
   const [loading, setLoading] = useState(true);
   const [appId, setAppId] = useState("");
   const [apiKey, setApiKey] = useState("");
@@ -70,10 +74,12 @@ function ImpostazioniPage() {
   const [savingSchedule, setSavingSchedule] = useState(false);
 
   const refreshSchedule = useCallback(async () => {
+    if (!subsetId) return;
     const [sRes, logRes, cronRes] = await Promise.all([
       supabase.from("notification_schedule")
         .select("id, last_sent_at, next_scheduled_at, frequency_per_week, active_days, time_window_start, time_window_end, notification_title, notification_message")
-        .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        .eq("subset_id", subsetId)
+        .maybeSingle(),
       supabase.from("notification_log")
         .select("id, sent_at, status, onesignal_response")
         .order("sent_at", { ascending: false }).limit(20),
@@ -105,9 +111,11 @@ function ImpostazioniPage() {
       setWinEnd(((s.time_window_end as string) ?? "18:00:00").slice(0, 5));
       setNotifTitle((s.notification_title as string) ?? "Pulse");
       setNotifMessage((s.notification_message as string) ?? "");
+    } else {
+      setScheduleId(null);
     }
 
-    // Conta success di questa settimana (lunedì 00:00 UTC).
+    // Conta success di questa settimana per il sottoinsieme corrente.
     const now = new Date();
     const day = now.getUTCDay();
     const diff = day === 0 ? -6 : 1 - day;
@@ -118,16 +126,19 @@ function ImpostazioniPage() {
       .select("*", { count: "exact", head: true })
       .eq("status", "success")
       .eq("onesignal_response->>source", "scheduled")
+      .eq("onesignal_response->>subset_id", subsetId)
       .gte("sent_at", weekStart.toISOString());
     setSentThisWeek(count ?? 0);
 
     const cronData = (cronRes as { data: unknown }).data;
     if (typeof cronData === "boolean") setCronActive(cronData);
     else setCronActive(null);
-  }, []);
+  }, [subsetId]);
 
   useEffect(() => {
+    if (!subsetId) return;
     let cancel = false;
+    setLoading(true);
     (async () => {
       const cfgRes = await supabase.from("onesignal_config")
         .select("*").order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -141,7 +152,7 @@ function ImpostazioniPage() {
       setLoading(false);
     })();
     return () => { cancel = true; };
-  }, [refreshSchedule]);
+  }, [refreshSchedule, subsetId]);
 
   const saveConfig = async () => {
     setSavingCfg(true);
@@ -174,11 +185,12 @@ function ImpostazioniPage() {
   };
 
   const sendTestNow = async () => {
+    if (!subsetId || !subset) return;
     if (!notifMessage.trim()) { alert("Il testo della notifica non può essere vuoto."); return; }
-    if (!confirm("Inviare subito una notifica push a tutti gli iscritti?")) return;
+    if (!confirm(`Inviare subito una notifica push agli iscritti del sottoinsieme "${subset.name}"?`)) return;
     setSendingNow(true);
     const { error } = await supabase.functions.invoke("send-notifications", {
-      body: { message: notifMessage.trim(), title: notifTitle?.trim() || undefined },
+      body: { message: notifMessage.trim(), title: notifTitle?.trim() || undefined, subsetId, subsetCode: subset.code },
     });
     setSendingNow(false);
     if (error) { alert("Errore: " + error.message); return; }
@@ -186,8 +198,11 @@ function ImpostazioniPage() {
   };
 
   const recalculateNext = async () => {
+    if (!subsetId) return;
     setRecalculating(true);
-    const { data, error } = await supabase.functions.invoke("calculate-next-notification");
+    const { data, error } = await supabase.functions.invoke("calculate-next-notification", {
+      body: { subsetId },
+    });
     setRecalculating(false);
     if (error) { alert("Errore: " + error.message); return; }
     setNextScheduled((data as { next_scheduled_at?: string })?.next_scheduled_at ?? null);
@@ -211,6 +226,7 @@ function ImpostazioniPage() {
   };
 
   const saveSchedule = async () => {
+    if (!subsetId) return;
     if (freqEdit < 1 || freqEdit > 7) { alert("La frequenza deve essere tra 1 e 7."); return; }
     const activeDays = (Object.keys(days) as DayKey[]).filter((k) => days[k]);
     if (activeDays.length === 0) { alert("Seleziona almeno un giorno."); return; }
@@ -219,7 +235,7 @@ function ImpostazioniPage() {
     setSavingSchedule(true);
     const payload = {
       frequency_per_week: freqEdit,
-      active_days: activeDays,
+      active_days: activeDays as unknown as never,
       time_window_start: winStart + ":00",
       time_window_end: winEnd + ":00",
       notification_title: notifTitle.trim() || "Pulse",
@@ -228,7 +244,7 @@ function ImpostazioniPage() {
     };
     const res = scheduleId
       ? await supabase.from("notification_schedule").update(payload).eq("id", scheduleId)
-      : await supabase.from("notification_schedule").insert(payload);
+      : await supabase.from("notification_schedule").insert({ subset_id: subsetId, ...payload });
     setSavingSchedule(false);
     if (res.error) { alert("Errore: " + res.error.message); return; }
     await refreshSchedule();
@@ -237,19 +253,19 @@ function ImpostazioniPage() {
 
 
   const resetData = async () => {
+    if (!subsetId || !subset) return;
     if (resetText !== "ELIMINA") { alert('Devi digitare esattamente "ELIMINA".'); return; }
-    if (!confirm("ULTIMA CONFERMA: cancellare TUTTI i feedback, i log notifiche e azzerare lo stato delle notifiche?")) return;
+    if (!confirm(`ULTIMA CONFERMA: cancellare TUTTI i feedback del sottoinsieme "${subset.name}" e azzerare lo stato delle notifiche?`)) return;
     setResetting(true);
-    const { error: e1 } = await supabase.from("feedback_responses").delete().not("id", "is", null);
+    const { error: e1 } = await supabase.from("feedback_responses").delete().eq("subset_id", subsetId);
     const { error: e2 } = await supabase.from("notification_schedule").update({
       last_sent_at: null, next_scheduled_at: null,
-    }).not("id", "is", null);
-    const { error: e3 } = await supabase.from("notification_log").delete().not("id", "is", null);
+    }).eq("subset_id", subsetId);
     setResetting(false);
-    if (e1 || e2 || e3) { alert("Errore: " + (e1?.message || e2?.message || e3?.message)); return; }
+    if (e1 || e2) { alert("Errore: " + (e1?.message || e2?.message)); return; }
     setResetText("");
     await refreshSchedule();
-    alert("Reset completato.");
+    alert("Reset completato per il sottoinsieme corrente.");
   };
 
   if (loading) return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-secondary" /></div>;
@@ -262,8 +278,14 @@ function ImpostazioniPage() {
     <div className="space-y-8">
       <div>
         <h2 className="font-serif text-3xl text-foreground">Impostazioni</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Notifiche, reset dati e info sistema.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Sottoinsiemi, notifiche, reset dati e info sistema. Le impostazioni di pianificazione e reset agiscono sul sottoinsieme corrente: <strong>{subset?.name ?? "—"}</strong>.
+        </p>
       </div>
+
+      {/* Sottoinsiemi */}
+      <SubsetsAdminSection subsets={subsets} onChange={refresh} />
+
 
       {/* Stato cron + prossima notifica */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
@@ -540,3 +562,101 @@ function InfoBox({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+import type { Subset } from "@/lib/subsets.functions";
+
+function SubsetsAdminSection({
+  subsets, onChange,
+}: { subsets: Subset[]; onChange: () => Promise<Subset[]> | void }) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editCode, setEditCode] = useState("");
+  const [editName, setEditName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const startEdit = (s: Subset) => {
+    setEditingId(s.id);
+    setEditCode(s.code);
+    setEditName(s.name);
+  };
+  const cancelEdit = () => { setEditingId(null); setEditCode(""); setEditName(""); };
+
+  const saveEdit = async () => {
+    if (!editingId) return;
+    setBusy(true);
+    try {
+      await updateSubset({ data: { id: editingId, code: editCode.trim().toUpperCase(), name: editName.trim() } });
+      await onChange();
+      cancelEdit();
+    } catch (e) {
+      alert("Errore: " + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeRow = async (s: Subset) => {
+    if (!confirm(`Eliminare il sottoinsieme "${s.name}" (${s.code})? Verranno cancellati anche tutti i questionari, risposte e pianificazione collegati. Irreversibile.`)) return;
+    setBusy(true);
+    try {
+      await deleteSubset({ data: { id: s.id } });
+      await onChange();
+    } catch (e) {
+      alert("Errore: " + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
+      <div className="mb-4 flex items-center gap-2">
+        <Layers className="h-4 w-4 text-secondary" />
+        <h3 className="font-serif text-xl text-foreground">Sottoinsiemi</h3>
+      </div>
+      <p className="mb-3 text-xs text-muted-foreground">
+        Per creare un nuovo sottoinsieme usa il pulsante "Nuovo" in alto a destra. Qui puoi rinominare o eliminare quelli esistenti.
+      </p>
+      <ul className="divide-y divide-border">
+        {subsets.map((s) => {
+          const editing = editingId === s.id;
+          return (
+            <li key={s.id} className="flex flex-wrap items-center gap-3 py-2.5">
+              {editing ? (
+                <>
+                  <input
+                    value={editCode}
+                    onChange={(e) => setEditCode(e.target.value.toUpperCase())}
+                    className="w-28 rounded-md border border-input bg-background px-2 py-1.5 font-mono text-xs"
+                  />
+                  <input
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="flex-1 rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+                  />
+                  <button onClick={saveEdit} disabled={busy} className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+                    Salva
+                  </button>
+                  <button onClick={cancelEdit} disabled={busy} className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-muted">
+                    Annulla
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="rounded bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">{s.code}</span>
+                  <span className="flex-1 text-sm text-foreground">{s.name}</span>
+                  <button onClick={() => startEdit(s)} className="rounded p-1.5 text-muted-foreground hover:bg-muted" aria-label="Modifica">
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button onClick={() => removeRow(s)} disabled={busy} className="rounded p-1.5 text-destructive hover:bg-destructive/10" aria-label="Elimina">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+

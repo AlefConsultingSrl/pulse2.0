@@ -2,12 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardList, ChevronLeft, ChevronRight, Check, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { getUserCode } from "@/lib/user-identity";
+import { getUserCode, getUserSubset, type UserSubset } from "@/lib/user-identity";
 import type { Question, Answer } from "@/lib/questionnaire-types";
 import { isAnswered } from "@/lib/questionnaire-types";
 import { cn } from "@/lib/utils";
+import { CodeEntry } from "@/components/CodeEntry";
 
 export const Route = createFileRoute("/")({
+  ssr: false,
   head: () => ({
     meta: [
       { title: "Pulse — Questionario" },
@@ -24,16 +26,23 @@ type ActiveQuestionnaire = {
 };
 
 function QuestionariPage() {
+  const [subset, setSubset] = useState<UserSubset | null>(() => getUserSubset());
   const [loading, setLoading] = useState(true);
   const [questionnaire, setQuestionnaire] = useState<ActiveQuestionnaire | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!subset) {
+      setLoading(false);
+      return;
+    }
     let cancel = false;
+    setLoading(true);
     (async () => {
       const { data, error } = await supabase
         .from("questionnaires")
         .select("id, name, questions")
+        .eq("subset_id", subset.id)
         .eq("is_active", true)
         .order("created_at", { ascending: false })
         .limit(1)
@@ -46,13 +55,19 @@ function QuestionariPage() {
           name: data.name,
           questions: (data.questions as unknown as Question[]) ?? [],
         });
+      } else {
+        setQuestionnaire(null);
       }
       setLoading(false);
     })();
     return () => {
       cancel = true;
     };
-  }, []);
+  }, [subset]);
+
+  if (!subset) {
+    return <CodeEntry onResolved={() => setSubset(getUserSubset())} />;
+  }
 
   if (loading) {
     return (
@@ -73,17 +88,17 @@ function QuestionariPage() {
   }
 
   if (!questionnaire || questionnaire.questions.length === 0) {
-    return <EmptyState />;
+    return <EmptyState subsetName={subset.name} />;
   }
 
-  return <QuestionnaireRunner q={questionnaire} />;
+  return <QuestionnaireRunner q={questionnaire} subsetId={subset.id} />;
 }
 
-function EmptyState() {
+function EmptyState({ subsetName }: { subsetName: string }) {
   return (
     <main className="mx-auto max-w-md px-5 pt-10">
       <header className="mb-8">
-        <p className="text-xs font-medium uppercase tracking-widest text-secondary">Pulse</p>
+        <p className="text-xs font-medium uppercase tracking-widest text-secondary">Pulse · {subsetName}</p>
         <h1 className="mt-1 font-serif text-4xl text-primary">Questionario</h1>
       </header>
       <div className="rounded-xl border border-border bg-card p-8 text-center shadow-soft">
@@ -99,7 +114,7 @@ function EmptyState() {
   );
 }
 
-function QuestionnaireRunner({ q }: { q: ActiveQuestionnaire }) {
+function QuestionnaireRunner({ q, subsetId }: { q: ActiveQuestionnaire; subsetId: string }) {
   const [idx, setIdx] = useState(0);
   const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
@@ -166,6 +181,7 @@ function QuestionnaireRunner({ q }: { q: ActiveQuestionnaire }) {
       });
     const { error } = await supabase.from("feedback_responses").insert({
       questionnaire_id: q.id,
+      subset_id: subsetId,
       user_code: getUserCode(),
       answers: payload as unknown as never,
     });

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useAdminSubset } from "@/components/admin/AdminSubsetContext";
 
 export const Route = createFileRoute("/admin/risposte")({
   head: () => ({ meta: [{ title: "Pulse — Risposte" }] }),
@@ -33,6 +34,8 @@ function ymRome(d: Date | string): string {
 }
 
 function RispostePage() {
+  const { current: subset } = useAdminSubset();
+  const subsetId = subset?.id ?? null;
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<Row[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -53,11 +56,13 @@ function RispostePage() {
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
+    if (!subsetId) return;
     let cancel = false;
+    setLoading(true);
     (async () => {
       const [fbRes, qRes] = await Promise.all([
-        supabase.from("feedback_responses").select("id, user_code, submitted_at, answers").order("submitted_at", { ascending: false }),
-        supabase.from("questionnaires").select("questions").eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("feedback_responses").select("id, user_code, submitted_at, answers").eq("subset_id", subsetId).order("submitted_at", { ascending: false }),
+        supabase.from("questionnaires").select("questions").eq("subset_id", subsetId).eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (cancel) return;
       setRows((fbRes.data ?? []).map((r) => ({
@@ -68,7 +73,7 @@ function RispostePage() {
       setLoading(false);
     })();
     return () => { cancel = true; };
-  }, []);
+  }, [subsetId]);
 
   const filtered = useMemo(() => {
     return rows.filter((r) => {

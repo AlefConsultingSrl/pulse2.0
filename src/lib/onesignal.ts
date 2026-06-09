@@ -1,7 +1,7 @@
 // Wrapper minimale per OneSignal Web SDK v16.
 // Carica lo script solo se app_id è disponibile in onesignal_config.
 import { supabase } from '@/integrations/supabase/client';
-import { getUserCode } from '@/lib/user-identity';
+import { getUserCode, getUserSubset } from '@/lib/user-identity';
 
 declare global {
   interface Window {
@@ -92,6 +92,27 @@ async function safeLogin(OneSignal: any): Promise<void> {
   } catch (e) {
     console.warn('[OneSignal] login() fallito', e);
   }
+  await applySubsetTag(OneSignal);
+}
+
+async function applySubsetTag(OneSignal: any): Promise<void> {
+  const subset = getUserSubset();
+  try {
+    if (subset) {
+      await OneSignal.User.addTag('subset_code', subset.code);
+    } else {
+      await OneSignal.User.removeTag('subset_code');
+    }
+  } catch (e) {
+    console.warn('[OneSignal] tag subset_code error', e);
+  }
+}
+
+/** Forza il refresh del tag subset_code (da chiamare dopo cambio di codice). */
+export async function syncSubsetTag(): Promise<void> {
+  const ok = await initOneSignal();
+  if (!ok || !window.OneSignal) return;
+  await applySubsetTag(window.OneSignal);
 }
 
 export async function isPushOptedIn(): Promise<boolean> {

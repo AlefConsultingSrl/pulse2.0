@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { History, Download, ChevronDown, Loader2 } from "lucide-react";
-import { getUserCode } from "@/lib/user-identity";
+import { getUserCode, getUserSubset } from "@/lib/user-identity";
 
 import { getMyFeedback, type MyFeedbackItem } from "@/lib/storico.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/storico")({
+  ssr: false,
   head: () => ({
     meta: [
       { title: "Pulse — I miei feedback" },
@@ -27,12 +28,15 @@ function StoricoPage() {
     let cancel = false;
     (async () => {
       const code = getUserCode();
+      const subset = getUserSubset();
       if (!code) {
         setLoading(false);
         return;
       }
       try {
-        const list = await getMyFeedback({ data: { userCode: code } });
+        const list = await getMyFeedback({
+          data: { userCode: code, subsetId: subset?.id },
+        });
         if (cancel) return;
         setRows(list);
       } catch (e) {

@@ -1,6 +1,5 @@
-// Edge Function: calcola e aggiorna next_scheduled_at in notification_schedule.
-// Gli orari time_window_start/end e i giorni active_days sono interpretati nel
-// fuso Europe/Rome (con gestione automatica DST).
+// Edge Function: calcola e aggiorna next_scheduled_at per un sottoinsieme.
+// Body: { subsetId: string }
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.0";
 
 const cors = {
@@ -71,6 +70,13 @@ function calculateNextSlotRome(activeDays: DayName[], startHHMM: string, endHHMM
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   try {
+    const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+    const subsetId = (body.subsetId as string) ?? "";
+    if (!subsetId) {
+      return new Response(JSON.stringify({ error: "missing_subsetId" }), {
+        status: 400, headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -78,8 +84,7 @@ Deno.serve(async (req) => {
     const { data: schedule, error } = await supabase
       .from("notification_schedule")
       .select("*")
-      .order("created_at", { ascending: false })
-      .limit(1)
+      .eq("subset_id", subsetId)
       .maybeSingle();
     if (error) throw error;
     if (!schedule) {

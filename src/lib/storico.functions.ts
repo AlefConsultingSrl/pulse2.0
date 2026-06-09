@@ -16,6 +16,7 @@ const inputSchema = z.object({
     .min(1)
     .max(64)
     .regex(/^[A-Za-z0-9_-]+$/),
+  subsetId: z.string().uuid().optional(),
 });
 
 export const getMyFeedback = createServerFn({ method: "POST" })
@@ -23,12 +24,14 @@ export const getMyFeedback = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: feedbacks, error } = await supabaseAdmin
+    let q = supabaseAdmin
       .from("feedback_responses")
       .select("id, submitted_at, questionnaire_id, answers")
       .eq("user_code", data.userCode)
       .order("submitted_at", { ascending: false });
+    if (data.subsetId) q = q.eq("subset_id", data.subsetId);
 
+    const { data: feedbacks, error } = await q;
     if (error) throw new Error(error.message);
 
     const list = feedbacks ?? [];

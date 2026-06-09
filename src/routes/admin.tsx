@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, redirect, useLocation } from "@tanstack/react-
 import { useEffect } from "react";
 import { ensureAdminSession, touchAdminActivity } from "@/lib/admin-session";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminSubsetProvider } from "@/components/admin/AdminSubsetContext";
 
 export const Route = createFileRoute("/admin")({
   ssr: false,
@@ -31,8 +32,10 @@ function AdminLayoutRoute() {
   if (isLogin) return <Outlet />;
 
   return (
-    <AdminShell>
-      <Outlet />
-    </AdminShell>
+    <AdminSubsetProvider>
+      <AdminShell>
+        <Outlet />
+      </AdminShell>
+    </AdminSubsetProvider>
   );
 }
