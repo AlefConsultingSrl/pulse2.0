@@ -161,33 +161,48 @@ function RispostePage() {
     }));
   }, [userFilteredRows, questionnaireMeta, questions]);
 
-  // Overall monthly average for the selected month
+  // Monthly average: per ogni utente prima si fa la media dei suoi voti del
+  // mese, poi si fa la media tra le medie degli utenti (peso uguale per
+  // ciascun utente, a prescindere dal numero di sondaggi compilati).
   const monthlyAverage = useMemo(() => {
-    const vals: number[] = [];
+    const byUser = new Map<string, number[]>();
     for (const r of monthRows) {
       for (const a of r.answers ?? []) {
-        if (a.type === "scale" && typeof a.value === "number") vals.push(a.value);
+        if (a.type !== "scale" || typeof a.value !== "number") continue;
+        if (!byUser.has(r.user_code)) byUser.set(r.user_code, []);
+        byUser.get(r.user_code)!.push(a.value);
       }
     }
-    if (!vals.length) return null;
-    return vals.reduce((a, b) => a + b, 0) / vals.length;
+    const userAvgs: number[] = [];
+    for (const [, vals] of byUser) {
+      if (vals.length) userAvgs.push(vals.reduce((a, b) => a + b, 0) / vals.length);
+    }
+    if (!userAvgs.length) return null;
+    return userAvgs.reduce((a, b) => a + b, 0) / userAvgs.length;
   }, [monthRows]);
 
-  // Per-question monthly averages (used when chart is expanded)
+  // Per-question monthly averages: stessa logica (media per utente, poi media tra utenti).
   const perQuestionAverages = useMemo(() => {
     return questions
       .filter((q) => q.type === "scale")
       .map((q) => {
-        const vals: number[] = [];
+        const byUser = new Map<string, number[]>();
         for (const r of monthRows) {
           const a = r.answers.find((x) => x.questionId === q.id);
-          if (a && a.type === "scale" && typeof a.value === "number") vals.push(a.value);
+          if (a && a.type === "scale" && typeof a.value === "number") {
+            if (!byUser.has(r.user_code)) byUser.set(r.user_code, []);
+            byUser.get(r.user_code)!.push(a.value);
+          }
+        }
+        const userAvgs: number[] = [];
+        for (const [, vals] of byUser) {
+          if (vals.length) userAvgs.push(vals.reduce((a, b) => a + b, 0) / vals.length);
         }
         return {
           id: q.id,
           text: q.text || "Domanda",
-          avg: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
-          n: vals.length,
+          avg: userAvgs.length ? userAvgs.reduce((a, b) => a + b, 0) / userAvgs.length : null,
+          n: byUser.size,
         };
       });
   }, [monthRows, questions]);

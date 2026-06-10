@@ -113,26 +113,40 @@ export function FeedbackTrendChart({
 
   const days = daysInMonth(cursor.year, cursor.month);
 
+  // Aggregated chart: per day, per questionnaire → first average per user,
+  // then average across users (equal weight per user, indipendentemente dal
+  // numero di sondaggi compilati).
   const aggregatedData = useMemo(() => {
-    const buckets = new Map<number, Map<string, number[]>>();
+    // day -> qid -> userCode -> values
+    const buckets = new Map<number, Map<string, Map<string, number[]>>>();
     for (const r of rows) {
       const d = new Date(r.submitted_at);
       if (d.getFullYear() !== cursor.year || d.getMonth() !== cursor.month) continue;
       const day = d.getDate();
-      const avg = avgScale(r.answers);
-      if (avg === null) continue;
+      const user = r.user_code ?? r.id;
       if (!buckets.has(day)) buckets.set(day, new Map());
-      const m = buckets.get(day)!;
-      if (!m.has(r.questionnaire_id)) m.set(r.questionnaire_id, []);
-      m.get(r.questionnaire_id)!.push(avg);
+      const byQ = buckets.get(day)!;
+      if (!byQ.has(r.questionnaire_id)) byQ.set(r.questionnaire_id, new Map());
+      const byUser = byQ.get(r.questionnaire_id)!;
+      if (!byUser.has(user)) byUser.set(user, []);
+      const arr = byUser.get(user)!;
+      for (const a of r.answers ?? []) {
+        if (a.type === "scale" && typeof a.value === "number") arr.push(a.value);
+      }
     }
     const out: Array<Record<string, number | string>> = [];
     for (let day = 1; day <= days; day++) {
       const row: Record<string, number | string> = { day };
-      const m = buckets.get(day);
-      if (m) {
-        for (const [qid, arr] of m) {
-          row[qid] = +(arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(2);
+      const byQ = buckets.get(day);
+      if (byQ) {
+        for (const [qid, byUser] of byQ) {
+          const userAvgs: number[] = [];
+          for (const [, vals] of byUser) {
+            if (vals.length) userAvgs.push(vals.reduce((a, b) => a + b, 0) / vals.length);
+          }
+          if (userAvgs.length) {
+            row[qid] = +(userAvgs.reduce((a, b) => a + b, 0) / userAvgs.length).toFixed(2);
+          }
         }
       }
       out.push(row);
@@ -151,27 +165,37 @@ export function FeedbackTrendChart({
       const scaleQs = info.questions.filter((q) => q.type === "scale");
       if (!scaleQs.length) continue;
 
-      const buckets = new Map<number, Map<string, number[]>>();
+      // day -> questionId -> userCode -> values
+      const buckets = new Map<number, Map<string, Map<string, number[]>>>();
       for (const r of rows) {
         if (r.questionnaire_id !== qid) continue;
         const d = new Date(r.submitted_at);
         if (d.getFullYear() !== cursor.year || d.getMonth() !== cursor.month) continue;
         const day = d.getDate();
+        const user = r.user_code ?? r.id;
         if (!buckets.has(day)) buckets.set(day, new Map());
-        const m = buckets.get(day)!;
+        const byQ = buckets.get(day)!;
         for (const a of r.answers ?? []) {
           if (a.type !== "scale" || typeof a.value !== "number") continue;
-          if (!m.has(a.questionId)) m.set(a.questionId, []);
-          m.get(a.questionId)!.push(a.value);
+          if (!byQ.has(a.questionId)) byQ.set(a.questionId, new Map());
+          const byUser = byQ.get(a.questionId)!;
+          if (!byUser.has(user)) byUser.set(user, []);
+          byUser.get(user)!.push(a.value);
         }
       }
       const data: Array<Record<string, number | string>> = [];
       for (let day = 1; day <= days; day++) {
         const row: Record<string, number | string> = { day };
-        const m = buckets.get(day);
-        if (m) {
-          for (const [questionId, arr] of m) {
-            row[questionId] = +(arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(2);
+        const byQ = buckets.get(day);
+        if (byQ) {
+          for (const [questionId, byUser] of byQ) {
+            const userAvgs: number[] = [];
+            for (const [, vals] of byUser) {
+              if (vals.length) userAvgs.push(vals.reduce((a, b) => a + b, 0) / vals.length);
+            }
+            if (userAvgs.length) {
+              row[questionId] = +(userAvgs.reduce((a, b) => a + b, 0) / userAvgs.length).toFixed(2);
+            }
           }
         }
         data.push(row);
