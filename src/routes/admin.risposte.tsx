@@ -305,12 +305,41 @@ function RispostePage() {
         </TabsContent>
 
         <TabsContent value="analysis" className="space-y-5">
+          <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">Filtra per codice utente</label>
+            <div className="relative mt-1">
+              <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+              <input
+                value={analysisUserFilter}
+                onChange={(e) => setAnalysisUserFilter(e.target.value)}
+                placeholder="USR-…  (lascia vuoto per tutti)"
+                className="w-full rounded-md border border-input bg-background py-2 pl-8 pr-3 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              Media voti {analysisScope === "all" ? "complessiva" : monthLabel(analysisScope)}
+              {analysisUserFilter.trim() ? ` · ${analysisUserFilter.trim()}` : ""}
+            </p>
+            <p className="mt-1 font-serif text-3xl text-primary">
+              {monthlyAverage !== null ? monthlyAverage.toFixed(2) : "—"}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              su {analysisRows.length} risposte
+            </p>
+          </div>
+
+          {trendItems.length > 0 && <FeedbackTrendChart rows={trendItems} />}
+
           <MonthSelector
             months={availableMonths}
             value={analysisScope}
             onChange={setAnalysisScope}
-            counts={rows}
+            counts={userFilteredRows}
           />
+
 
           <div className="flex items-baseline justify-between">
             <h3 className="font-serif text-xl text-foreground">
