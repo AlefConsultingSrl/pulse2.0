@@ -320,53 +320,70 @@ function RispostePage() {
         <TabsContent value="analysis" className="space-y-5">
           <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
             <label className="text-xs uppercase tracking-wider text-muted-foreground">Filtra per codice utente</label>
-            <div className="relative mt-1">
-              <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-              <input
-                value={analysisUserFilter}
-                onChange={(e) => setAnalysisUserFilter(e.target.value)}
-                placeholder="USR-…  (lascia vuoto per tutti)"
-                className="w-full rounded-md border border-input bg-background py-2 pl-8 pr-3 text-sm"
-              />
+            <div className="mt-1">
+              <Select value={analysisUserFilter} onValueChange={setAnalysisUserFilter}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Seleziona un utente" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">Tutti gli utenti</SelectItem>
+                  {userCodes.map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              Media voti {analysisScope === "all" ? "complessiva" : monthLabel(analysisScope)}
-              {analysisUserFilter.trim() ? ` · ${analysisUserFilter.trim()}` : ""}
-            </p>
-            <p className="mt-1 font-serif text-3xl text-primary">
-              {monthlyAverage !== null ? monthlyAverage.toFixed(2) : "—"}
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              su {analysisRows.length} risposte
-            </p>
-          </div>
-
-          {trendItems.length > 0 && <FeedbackTrendChart rows={trendItems} />}
-
-          <MonthSelector
-            months={availableMonths}
-            value={analysisScope}
-            onChange={setAnalysisScope}
-            counts={userFilteredRows}
-          />
-
-
-          <div className="flex items-baseline justify-between">
-            <h3 className="font-serif text-xl text-foreground">
-              {analysisScope === "all" ? "Tutti i sondaggi" : monthLabel(analysisScope)}
-            </h3>
-            <span className="text-sm text-muted-foreground">{analysisRows.length} risposte</span>
-          </div>
-
-          {analysisRows.length === 0 ? (
-            <div className="rounded-xl border border-border bg-card p-10 text-center text-sm text-muted-foreground">
-              Nessuna risposta in questo periodo.
+          {!chartExpanded ? (
+            <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Media voti · {monthLabelChart}
+                {analysisUserFilter !== "__all__" ? ` · ${analysisUserFilter}` : ""}
+              </p>
+              <p className="mt-1 font-serif text-3xl text-primary">
+                {monthlyAverage !== null ? monthlyAverage.toFixed(2) : "—"}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                su {monthRows.length} risposte
+              </p>
             </div>
           ) : (
-            questions.map((q) => <Analysis key={q.id} q={q} rows={analysisRows} prevRows={prevAnalysisRows} />)
+            <div className="space-y-2">
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Media per domanda · {monthLabelChart}
+                {analysisUserFilter !== "__all__" ? ` · ${analysisUserFilter}` : ""}
+              </p>
+              {perQuestionAverages.length === 0 ? (
+                <div className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground shadow-soft">
+                  Nessuna domanda a scala.
+                </div>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {perQuestionAverages.map((p) => (
+                    <div key={p.id} className="rounded-xl border border-border bg-card p-3 shadow-soft">
+                      <p className="line-clamp-2 text-xs text-muted-foreground">{p.text}</p>
+                      <div className="mt-1 flex items-baseline justify-between gap-2">
+                        <p className="font-serif text-2xl text-primary">
+                          {p.avg !== null ? p.avg.toFixed(2) : "—"}
+                        </p>
+                        <span className="text-[10px] text-muted-foreground">{p.n} risp.</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {trendItems.length > 0 && (
+            <FeedbackTrendChart
+              rows={trendItems}
+              cursor={chartCursor}
+              onCursorChange={setChartCursor}
+              expanded={chartExpanded}
+              onExpandedChange={setChartExpanded}
+            />
           )}
         </TabsContent>
       </Tabs>
