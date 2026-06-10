@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell, Legend,
 } from "recharts";
-import { Loader2, Download, FileSpreadsheet, ChevronUp, ChevronDown, Search, Trash2, CalendarRange } from "lucide-react";
+import { Loader2, Download, FileSpreadsheet, ChevronUp, ChevronDown, Search, Trash2 } from "lucide-react";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import type { Answer, Question } from "@/lib/questionnaire-types";
 import { mean, median, stdDev, countBy } from "@/lib/stats";
