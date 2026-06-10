@@ -456,61 +456,43 @@ function ImpostazioniPage() {
           }
           const rows = filtered.slice(0, 20);
           return (
-            <div className="space-y-5">
-              {entries.map(([sid, g]) => (
-                <div key={sid} className="rounded-lg border border-border/60 bg-background/40">
-                  <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
-                    <div className="flex items-center gap-2">
-                      <Layers className="h-3.5 w-3.5 text-secondary" />
-                      <span className="font-serif text-sm text-foreground">{g.name}</span>
-                      {g.code && (
-                        <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                          {g.code}
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[11px] text-muted-foreground">{g.rows.length} invii</span>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
-                          <th className="px-3 py-2">Data e ora</th>
-                          <th className="px-3 py-2">Esito</th>
-                          <th className="px-3 py-2">Tipo</th>
-                          <th className="px-3 py-2">Risposta OneSignal</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {g.rows.slice(0, 20).map((l) => {
-                          const resp = (l.onesignal_response ?? {}) as Record<string, unknown>;
-                          const source = (resp.source as string) ?? "—";
-                          return (
-                            <tr key={l.id} className="border-b border-border/40 align-top">
-                              <td className="px-3 py-2 whitespace-nowrap">{new Date(l.sent_at).toLocaleString("it-IT")}</td>
-                              <td className="px-3 py-2">
-                                {l.status === "success" ? (
-                                  <span className="inline-flex items-center gap-1 text-secondary">
-                                    <CheckCircle2 className="h-4 w-4" /> success
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 text-destructive">
-                                    <XCircle className="h-4 w-4" /> failed
-                                  </span>
-                                )}
-                              </td>
-                              <td className="px-3 py-2 text-xs text-muted-foreground">{source}</td>
-                              <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                                <code className="line-clamp-2 break-all">{JSON.stringify(l.onesignal_response)}</code>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              ))}
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
+                    <th className="px-3 py-2">Data e ora</th>
+                    <th className="px-3 py-2">Esito</th>
+                    <th className="px-3 py-2">Tipo</th>
+                    <th className="px-3 py-2">Risposta OneSignal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((l) => {
+                    const resp = (l.onesignal_response ?? {}) as Record<string, unknown>;
+                    const source = (resp.source as string) ?? "—";
+                    return (
+                      <tr key={l.id} className="border-b border-border/40 align-top">
+                        <td className="px-3 py-2 whitespace-nowrap">{new Date(l.sent_at).toLocaleString("it-IT")}</td>
+                        <td className="px-3 py-2">
+                          {l.status === "success" ? (
+                            <span className="inline-flex items-center gap-1 text-secondary">
+                              <CheckCircle2 className="h-4 w-4" /> success
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-destructive">
+                              <XCircle className="h-4 w-4" /> failed
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-xs text-muted-foreground">{source}</td>
+                        <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                          <code className="line-clamp-2 break-all">{JSON.stringify(l.onesignal_response)}</code>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           );
         })()}
