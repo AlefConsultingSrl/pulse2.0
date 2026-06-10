@@ -52,9 +52,11 @@ function RispostePage() {
   const [page, setPage] = useState(1);
   const PAGE = 20;
 
-  // Analysis month filter: "all" or YYYY-MM
-  const [analysisScope, setAnalysisScope] = useState<string>("all");
-  const [analysisUserFilter, setAnalysisUserFilter] = useState("");
+  // Analysis chart-driven month + expanded state
+  const now = new Date();
+  const [chartCursor, setChartCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
+  const [chartExpanded, setChartExpanded] = useState(false);
+  const [analysisUserFilter, setAnalysisUserFilter] = useState("__all__");
 
   // Delete confirmation
   const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
