@@ -444,34 +444,17 @@ function ImpostazioniPage() {
           </h3>
         </div>
         {(() => {
-          // Raggruppa i log per subset_id estratto da onesignal_response.
-          const groups = new Map<string, { name: string; code: string; rows: LogRow[] }>();
-          const subsetNameById = new Map<string, { name: string; code: string }>();
-          for (const s of allSubsets) subsetNameById.set(s.id, { name: s.name, code: s.code });
-          for (const l of logs) {
+          // Mostra solo i log del sottoinsieme corrente; scarta quelli senza subset_id
+          // o di altri sottoinsiemi.
+          const filtered = logs.filter((l) => {
             const resp = (l.onesignal_response ?? {}) as Record<string, unknown>;
-            const sid = (resp.subset_id as string) ?? "__unknown__";
-            const scode = (resp.subset_code as string) ?? "";
-            const meta = subsetNameById.get(sid);
-            const key = sid;
-            if (!groups.has(key)) {
-              groups.set(key, {
-                name: meta?.name ?? (sid === "__unknown__" ? "Senza sottoinsieme" : "Sottoinsieme rimosso"),
-                code: meta?.code ?? scode,
-                rows: [],
-              });
-            }
-            groups.get(key)!.rows.push(l);
-          }
-          if (logs.length === 0) {
-            return <p className="text-sm text-muted-foreground">Nessun invio registrato.</p>;
-          }
-          // Ordina i gruppi: prima il sottoinsieme corrente, poi per nome.
-          const entries = Array.from(groups.entries()).sort(([aId, a], [bId, b]) => {
-            if (aId === subsetId) return -1;
-            if (bId === subsetId) return 1;
-            return a.name.localeCompare(b.name);
+            const sid = resp.subset_id as string | undefined;
+            return Boolean(sid) && sid === subsetId;
           });
+          if (filtered.length === 0) {
+            return <p className="text-sm text-muted-foreground">Nessun invio registrato per questo sottoinsieme.</p>;
+          }
+          const rows = filtered.slice(0, 20);
           return (
             <div className="space-y-5">
               {entries.map(([sid, g]) => (
