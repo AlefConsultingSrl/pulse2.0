@@ -145,10 +145,42 @@ function RispostePage() {
     return Array.from(new Set(rows.map((r) => r.user_code))).sort();
   }, [rows]);
 
+  // When dueOnly: keep only responses on days where a notification was sent
+  // for this subset, and for each (user, day) pick the response closest in
+  // time to any notification on that day.
+  const analysisRows = useMemo(() => {
+    if (!dueOnly) return rows;
+    if (!notifTimes.length) return [];
+    const dayKey = (t: number) =>
+      new Date(t).toLocaleDateString("sv-SE", { timeZone: TZ });
+    const timesByDay = new Map<string, number[]>();
+    for (const t of notifTimes) {
+      const k = dayKey(t);
+      if (!timesByDay.has(k)) timesByDay.set(k, []);
+      timesByDay.get(k)!.push(t);
+    }
+    const best = new Map<string, { row: Row; dist: number }>();
+    for (const r of rows) {
+      const t = new Date(r.submitted_at).getTime();
+      const k = dayKey(t);
+      const ts = timesByDay.get(k);
+      if (!ts) continue;
+      let minD = Infinity;
+      for (const nt of ts) {
+        const d = Math.abs(t - nt);
+        if (d < minD) minD = d;
+      }
+      const key = `${r.user_code}::${k}`;
+      const cur = best.get(key);
+      if (!cur || minD < cur.dist) best.set(key, { row: r, dist: minD });
+    }
+    return Array.from(best.values()).map((x) => x.row);
+  }, [rows, dueOnly, notifTimes]);
+
   const userFilteredRows = useMemo(() => {
-    if (analysisUserFilter === "__all__") return rows;
-    return rows.filter((r) => r.user_code === analysisUserFilter);
-  }, [rows, analysisUserFilter]);
+    if (analysisUserFilter === "__all__") return analysisRows;
+    return analysisRows.filter((r) => r.user_code === analysisUserFilter);
+  }, [analysisRows, analysisUserFilter]);
 
   // Rows in the month currently selected on the chart
   const monthRows = useMemo(() => {
