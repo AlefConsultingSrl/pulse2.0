@@ -114,7 +114,6 @@ function StoricoPage() {
         </div>
       ) : (
         <>
-        <>
           <FeedbackTrendChart rows={rows} />
           <button
             onClick={exportCsv}
