@@ -202,6 +202,94 @@ async function processSchedule(
   return { subsetId, subsetCode, decision: success ? "sent" : "send_failed", osStatus, next: next?.toISOString() ?? null };
 }
 
+const MONTH_NAMES_IT = [
+  "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
+  "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
+];
+
+// Notifica mensile "risultati analisi": il 1° di ogni mese alle 9:00 ora di Roma,
+// per ogni sottoinsieme attivo manda una push e logga in notification_log.
+// Dedup per (year, month, subset_id) controllando notification_log.
+async function processMonthlyResults(
+  supabase: ReturnType<typeof createClient>,
+  now: Date,
+  appId: string,
+  apiKey: string,
+): Promise<Record<string, unknown>[]> {
+  const p = getRomeParts(now);
+  if (p.day !== 1 || p.hour !== 9) return [{ decision: "monthly_results_skip", reason: "not_window", romeDay: p.day, romeHour: p.hour }];
+
+  // Etichetta del mese: l'utente vuole "due mesi indietro" rispetto al mese corrente
+  // (esempio: il 1° luglio -> "maggio"). Cioè (currentMonth - 2 + 12) % 12.
+  const labelMonthIdx = ((p.month - 1) - 2 + 12) % 12;
+  const labelMonthName = MONTH_NAMES_IT[labelMonthIdx];
+  const title = "Pulse — Risultati analisi";
+  const message = `Sono usciti i risultati delle analisi del mese di ${labelMonthName}.`;
+
+  const { data: subsets, error: subErr } = await supabase
+    .from("subsets")
+    .select("id, code, name");
+  if (subErr) throw subErr;
+  if (!subsets || subsets.length === 0) return [{ decision: "monthly_results_skip", reason: "no_subsets" }];
+
+  // Inizio del mese di Roma in UTC, usato per dedup
+  const romeMonthStartUTC = romeWallClockToUTC(p.year, p.month, 1, 0, 0);
+
+  const results: Record<string, unknown>[] = [];
+  for (const s of subsets as Array<{ id: string; code: string; name: string }>) {
+    // Dedup: già inviata questo mese?
+    const { count: already } = await supabase
+      .from("notification_log")
+      .select("*", { count: "exact", head: true })
+      .eq("status", "success")
+      .eq("onesignal_response->>source", "monthly_results")
+      .eq("onesignal_response->>subset_id", s.id)
+      .gte("sent_at", romeMonthStartUTC.toISOString());
+    if ((already ?? 0) > 0) {
+      results.push({ subsetId: s.id, subsetCode: s.code, decision: "monthly_results_already_sent" });
+      continue;
+    }
+
+    if (!appId || !apiKey) {
+      await supabase.from("notification_log").insert({
+        status: "failed",
+        onesignal_response: { error: "OneSignal not configured", subset_id: s.id, subset_code: s.code, source: "monthly_results" },
+      });
+      results.push({ subsetId: s.id, subsetCode: s.code, decision: "monthly_results_not_configured" });
+      continue;
+    }
+
+    let osStatus = 0;
+    let osJson: unknown = null;
+    try {
+      const res = await fetch("https://onesignal.com/api/v1/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Basic ${apiKey}` },
+        body: JSON.stringify({
+          app_id: appId,
+          filters: [{ field: "tag", key: "subset_code", relation: "=", value: s.code }],
+          headings: { en: title, it: title },
+          contents: { en: message, it: message },
+        }),
+      });
+      osStatus = res.status;
+      osJson = await res.json().catch(() => ({}));
+    } catch (e) {
+      osJson = { error: String(e instanceof Error ? e.message : e) };
+    }
+    const success = osStatus === 200;
+    await supabase.from("notification_log").insert({
+      status: success ? "success" : "failed",
+      onesignal_response: {
+        http_status: osStatus, body: osJson, source: "monthly_results",
+        subset_id: s.id, subset_code: s.code, month_label: labelMonthName,
+      },
+    });
+    results.push({ subsetId: s.id, subsetCode: s.code, decision: success ? "monthly_results_sent" : "monthly_results_failed", osStatus });
+  }
+  return results;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
 
