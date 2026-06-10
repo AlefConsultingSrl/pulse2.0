@@ -114,6 +114,8 @@ function StoricoPage() {
         </div>
       ) : (
         <>
+        <>
+          <FeedbackTrendChart rows={rows} />
           <button
             onClick={exportCsv}
             className="mb-4 inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
