@@ -41,6 +41,7 @@ function RispostePage() {
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<Row[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [questionnaireMeta, setQuestionnaireMeta] = useState<{ id: string; name: string } | null>(null);
 
   const [filterUser, setFilterUser] = useState("");
   const [from, setFrom] = useState("");
