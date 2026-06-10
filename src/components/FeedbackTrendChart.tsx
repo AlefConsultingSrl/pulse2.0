@@ -336,9 +336,10 @@ export function FeedbackTrendChart({
                           <LineChart
                             data={pq.data}
                             margin={{ top: 5, right: 10, left: -20, bottom: 0 }}
-                            onClick={(e: { activeLabel?: string | number } | null) => {
-                              if (!e || e.activeLabel === undefined) return;
-                              const day = Number(e.activeLabel);
+                            onClick={(e) => {
+                              const label = (e as { activeLabel?: string | number } | null)?.activeLabel;
+                              if (label === undefined || label === null) return;
+                              const day = Number(label);
                               setDialog({
                                 kind: "question",
                                 day,
