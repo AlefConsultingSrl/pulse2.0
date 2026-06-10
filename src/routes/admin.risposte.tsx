@@ -53,6 +53,7 @@ function RispostePage() {
 
   // Analysis month filter: "all" or YYYY-MM
   const [analysisScope, setAnalysisScope] = useState<string>("all");
+  const [analysisUserFilter, setAnalysisUserFilter] = useState("");
 
   // Delete confirmation
   const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
@@ -65,7 +66,7 @@ function RispostePage() {
     (async () => {
       const [fbRes, qRes] = await Promise.all([
         supabase.from("feedback_responses").select("id, user_code, submitted_at, answers").eq("subset_id", subsetId).order("submitted_at", { ascending: false }),
-        supabase.from("questionnaires").select("questions").eq("subset_id", subsetId).eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("questionnaires").select("id, name, questions").eq("subset_id", subsetId).eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (cancel) return;
       setRows((fbRes.data ?? []).map((r) => ({
@@ -73,6 +74,7 @@ function RispostePage() {
         answers: (r.answers as unknown as Answer[]) ?? [],
       })));
       setQuestions(((qRes.data?.questions as unknown as Question[]) ?? []));
+      setQuestionnaireMeta(qRes.data ? { id: qRes.data.id, name: qRes.data.name } : null);
       setLoading(false);
     })();
     return () => { cancel = true; };
