@@ -272,9 +272,10 @@ export function FeedbackTrendChart({
               <LineChart
                 data={aggregatedData}
                 margin={{ top: 5, right: 10, left: -20, bottom: 0 }}
-                onClick={(e: { activeLabel?: string | number; activeTooltipIndex?: number } | null) => {
-                  if (!e || e.activeLabel === undefined) return;
-                  const day = Number(e.activeLabel);
+                onClick={(e) => {
+                  const label = (e as { activeLabel?: string | number } | null)?.activeLabel;
+                  if (label === undefined || label === null) return;
+                  const day = Number(label);
                   // open dialog for the first questionnaire that has data on this day
                   const dayRow = aggregatedData[day - 1];
                   if (!dayRow) return;
