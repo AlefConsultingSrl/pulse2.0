@@ -219,9 +219,9 @@ async function processMonthlyResults(
   const p = getRomeParts(now);
   if (p.day !== 1 || p.hour !== 9) return [{ decision: "monthly_results_skip", reason: "not_window", romeDay: p.day, romeHour: p.hour }];
 
-  // Etichetta del mese: l'utente vuole "due mesi indietro" rispetto al mese corrente
-  // (esempio: il 1° luglio -> "maggio"). Cioè (currentMonth - 2 + 12) % 12.
-  const labelMonthIdx = ((p.month - 1) - 2 + 12) % 12;
+  // Etichetta del mese: mese precedente al mese corrente
+  // (esempio: il 1° luglio -> "giugno").
+  const labelMonthIdx = ((p.month - 1) - 1 + 12) % 12;
   const labelMonthName = MONTH_NAMES_IT[labelMonthIdx];
   const title = "Pulse — Risultati analisi";
   const message = `Sono usciti i risultati delle analisi del mese di ${labelMonthName}.`;
