@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell, Legend,
 } from "recharts";
-import { Loader2, Download, FileSpreadsheet, ChevronUp, ChevronDown, Search, Trash2, CalendarRange } from "lucide-react";
+import { Loader2, Download, FileSpreadsheet, ChevronUp, ChevronDown, Search, Trash2 } from "lucide-react";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import type { Answer, Question } from "@/lib/questionnaire-types";
 import { mean, median, stdDev, countBy } from "@/lib/stats";
@@ -51,9 +52,11 @@ function RispostePage() {
   const [page, setPage] = useState(1);
   const PAGE = 20;
 
-  // Analysis month filter: "all" or YYYY-MM
-  const [analysisScope, setAnalysisScope] = useState<string>("all");
-  const [analysisUserFilter, setAnalysisUserFilter] = useState("");
+  // Analysis chart-driven month + expanded state
+  const now = new Date();
+  const [chartCursor, setChartCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
+  const [chartExpanded, setChartExpanded] = useState(false);
+  const [analysisUserFilter, setAnalysisUserFilter] = useState("__all__");
 
   // Delete confirmation
   const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
@@ -127,35 +130,23 @@ function RispostePage() {
     await downloadXLSX(`pulse-risposte-${todayStamp()}.xlsx`, header, data);
   };
 
-  // Available months for the analysis selector (descending)
-  const availableMonths = useMemo(() => {
-    const set = new Set<string>();
-    for (const r of rows) set.add(ymRome(r.submitted_at));
-    return Array.from(set).sort().reverse();
+  // Unique user codes for the dropdown filter
+  const userCodes = useMemo(() => {
+    return Array.from(new Set(rows.map((r) => r.user_code))).sort();
   }, [rows]);
 
   const userFilteredRows = useMemo(() => {
-    const q = analysisUserFilter.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) => r.user_code.toLowerCase().includes(q));
+    if (analysisUserFilter === "__all__") return rows;
+    return rows.filter((r) => r.user_code === analysisUserFilter);
   }, [rows, analysisUserFilter]);
 
-  const analysisRows = useMemo(() => {
-    if (analysisScope === "all") return userFilteredRows;
-    return userFilteredRows.filter((r) => ymRome(r.submitted_at) === analysisScope);
-  }, [userFilteredRows, analysisScope]);
-
-  const prevMonthScope = useMemo(() => {
-    if (analysisScope === "all") return null;
-    const [y, m] = analysisScope.split("-").map(Number);
-    const d = new Date(Date.UTC(y, m - 2, 1));
-    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-  }, [analysisScope]);
-
-  const prevAnalysisRows = useMemo(() => {
-    if (!prevMonthScope) return null;
-    return userFilteredRows.filter((r) => ymRome(r.submitted_at) === prevMonthScope);
-  }, [userFilteredRows, prevMonthScope]);
+  // Rows in the month currently selected on the chart
+  const monthRows = useMemo(() => {
+    return userFilteredRows.filter((r) => {
+      const d = new Date(r.submitted_at);
+      return d.getFullYear() === chartCursor.year && d.getMonth() === chartCursor.month;
+    });
+  }, [userFilteredRows, chartCursor]);
 
   // Map admin rows to the shape FeedbackTrendChart expects
   const trendItems = useMemo<MyFeedbackItem[]>(() => {
@@ -166,20 +157,42 @@ function RispostePage() {
       questionnaire_id: questionnaireMeta.id,
       answers: r.answers,
       questionnaire: { name: questionnaireMeta.name, questions },
+      user_code: r.user_code,
     }));
   }, [userFilteredRows, questionnaireMeta, questions]);
 
-  // Monthly average of scale answers for the selected scope
+  // Overall monthly average for the selected month
   const monthlyAverage = useMemo(() => {
     const vals: number[] = [];
-    for (const r of analysisRows) {
+    for (const r of monthRows) {
       for (const a of r.answers ?? []) {
         if (a.type === "scale" && typeof a.value === "number") vals.push(a.value);
       }
     }
     if (!vals.length) return null;
     return vals.reduce((a, b) => a + b, 0) / vals.length;
-  }, [analysisRows]);
+  }, [monthRows]);
+
+  // Per-question monthly averages (used when chart is expanded)
+  const perQuestionAverages = useMemo(() => {
+    return questions
+      .filter((q) => q.type === "scale")
+      .map((q) => {
+        const vals: number[] = [];
+        for (const r of monthRows) {
+          const a = r.answers.find((x) => x.questionId === q.id);
+          if (a && a.type === "scale" && typeof a.value === "number") vals.push(a.value);
+        }
+        return {
+          id: q.id,
+          text: q.text || "Domanda",
+          avg: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
+          n: vals.length,
+        };
+      });
+  }, [monthRows, questions]);
+
+  const monthLabelChart = `${MONTH_NAMES[chartCursor.month]} ${chartCursor.year}`;
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
@@ -307,53 +320,70 @@ function RispostePage() {
         <TabsContent value="analysis" className="space-y-5">
           <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
             <label className="text-xs uppercase tracking-wider text-muted-foreground">Filtra per codice utente</label>
-            <div className="relative mt-1">
-              <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-              <input
-                value={analysisUserFilter}
-                onChange={(e) => setAnalysisUserFilter(e.target.value)}
-                placeholder="USR-…  (lascia vuoto per tutti)"
-                className="w-full rounded-md border border-input bg-background py-2 pl-8 pr-3 text-sm"
-              />
+            <div className="mt-1">
+              <Select value={analysisUserFilter} onValueChange={setAnalysisUserFilter}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Seleziona un utente" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">Tutti gli utenti</SelectItem>
+                  {userCodes.map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              Media voti {analysisScope === "all" ? "complessiva" : monthLabel(analysisScope)}
-              {analysisUserFilter.trim() ? ` · ${analysisUserFilter.trim()}` : ""}
-            </p>
-            <p className="mt-1 font-serif text-3xl text-primary">
-              {monthlyAverage !== null ? monthlyAverage.toFixed(2) : "—"}
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              su {analysisRows.length} risposte
-            </p>
-          </div>
-
-          {trendItems.length > 0 && <FeedbackTrendChart rows={trendItems} />}
-
-          <MonthSelector
-            months={availableMonths}
-            value={analysisScope}
-            onChange={setAnalysisScope}
-            counts={userFilteredRows}
-          />
-
-
-          <div className="flex items-baseline justify-between">
-            <h3 className="font-serif text-xl text-foreground">
-              {analysisScope === "all" ? "Tutti i sondaggi" : monthLabel(analysisScope)}
-            </h3>
-            <span className="text-sm text-muted-foreground">{analysisRows.length} risposte</span>
-          </div>
-
-          {analysisRows.length === 0 ? (
-            <div className="rounded-xl border border-border bg-card p-10 text-center text-sm text-muted-foreground">
-              Nessuna risposta in questo periodo.
+          {!chartExpanded ? (
+            <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Media voti · {monthLabelChart}
+                {analysisUserFilter !== "__all__" ? ` · ${analysisUserFilter}` : ""}
+              </p>
+              <p className="mt-1 font-serif text-3xl text-primary">
+                {monthlyAverage !== null ? monthlyAverage.toFixed(2) : "—"}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                su {monthRows.length} risposte
+              </p>
             </div>
           ) : (
-            questions.map((q) => <Analysis key={q.id} q={q} rows={analysisRows} prevRows={prevAnalysisRows} />)
+            <div className="space-y-2">
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Media per domanda · {monthLabelChart}
+                {analysisUserFilter !== "__all__" ? ` · ${analysisUserFilter}` : ""}
+              </p>
+              {perQuestionAverages.length === 0 ? (
+                <div className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground shadow-soft">
+                  Nessuna domanda a scala.
+                </div>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {perQuestionAverages.map((p) => (
+                    <div key={p.id} className="rounded-xl border border-border bg-card p-3 shadow-soft">
+                      <p className="line-clamp-2 text-xs text-muted-foreground">{p.text}</p>
+                      <div className="mt-1 flex items-baseline justify-between gap-2">
+                        <p className="font-serif text-2xl text-primary">
+                          {p.avg !== null ? p.avg.toFixed(2) : "—"}
+                        </p>
+                        <span className="text-[10px] text-muted-foreground">{p.n} risp.</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {trendItems.length > 0 && (
+            <FeedbackTrendChart
+              rows={trendItems}
+              cursor={chartCursor}
+              onCursorChange={setChartCursor}
+              expanded={chartExpanded}
+              onExpandedChange={setChartExpanded}
+            />
           )}
         </TabsContent>
       </Tabs>
@@ -389,71 +419,6 @@ function RispostePage() {
   );
 }
 
-/* ---------------- Month selector ---------------- */
-
-function MonthSelector({
-  months, value, onChange, counts,
-}: { months: string[]; value: string; onChange: (v: string) => void; counts: Row[] }) {
-  const countByMonth = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const r of counts) {
-      const k = ymRome(r.submitted_at);
-      m.set(k, (m.get(k) ?? 0) + 1);
-    }
-    return m;
-  }, [counts]);
-
-  return (
-    <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
-      <div className="mb-3 flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
-        <CalendarRange className="h-3.5 w-3.5" />
-        Periodo
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <MonthChip
-          active={value === "all"}
-          onClick={() => onChange("all")}
-          label="Tutti i sondaggi"
-          count={counts.length}
-        />
-        {months.map((m) => (
-          <MonthChip
-            key={m}
-            active={value === m}
-            onClick={() => onChange(m)}
-            label={monthLabel(m)}
-            count={countByMonth.get(m) ?? 0}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function MonthChip({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count: number }) {
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors",
-        active
-          ? "border-secondary bg-secondary text-secondary-foreground"
-          : "border-border bg-background text-foreground hover:bg-muted",
-      )}
-    >
-      <span>{label}</span>
-      <span className={cn(
-        "inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-semibold",
-        active ? "bg-secondary-foreground/20 text-secondary-foreground" : "bg-muted text-muted-foreground",
-      )}>{count}</span>
-    </button>
-  );
-}
-
-function monthLabel(ym: string): string {
-  const [y, m] = ym.split("-").map(Number);
-  return `${MONTH_NAMES[m - 1]} ${y}`;
-}
 
 /* ---------------- existing helpers ---------------- */
 

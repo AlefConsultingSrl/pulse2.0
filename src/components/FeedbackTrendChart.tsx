@@ -13,8 +13,23 @@ import {
 import type { MyFeedbackItem } from "@/lib/storico.functions";
 import type { Question } from "@/lib/questionnaire-types";
 import { cn } from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 
-type Props = { rows: MyFeedbackItem[] };
+type Cursor = { year: number; month: number };
+
+type Props = {
+  rows: MyFeedbackItem[];
+  cursor?: Cursor;
+  onCursorChange?: (c: Cursor) => void;
+  expanded?: boolean;
+  onExpandedChange?: (b: boolean) => void;
+};
 
 const PALETTE = [
   "hsl(210 80% 55%)",
@@ -53,10 +68,34 @@ const MONTH_NAMES = [
   "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre",
 ];
 
-export function FeedbackTrendChart({ rows }: Props) {
+type DialogState =
+  | { kind: "aggregated"; day: number; questionnaireId: string; questionnaireName: string }
+  | { kind: "question"; day: number; questionnaireId: string; questionnaireName: string; question: Question }
+  | null;
+
+export function FeedbackTrendChart({
+  rows,
+  cursor: cursorProp,
+  onCursorChange,
+  expanded: expandedProp,
+  onExpandedChange,
+}: Props) {
   const now = new Date();
-  const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
-  const [expanded, setExpanded] = useState(false);
+  const [innerCursor, setInnerCursor] = useState<Cursor>({ year: now.getFullYear(), month: now.getMonth() });
+  const cursor = cursorProp ?? innerCursor;
+  const setCursor = (c: Cursor) => {
+    if (onCursorChange) onCursorChange(c);
+    else setInnerCursor(c);
+  };
+
+  const [innerExpanded, setInnerExpanded] = useState(false);
+  const expanded = expandedProp ?? innerExpanded;
+  const setExpanded = (b: boolean) => {
+    if (onExpandedChange) onExpandedChange(b);
+    else setInnerExpanded(b);
+  };
+
+  const [dialog, setDialog] = useState<DialogState>(null);
 
   // Group rows by questionnaire id (name fallback)
   const questionnaires = useMemo(() => {
@@ -74,7 +113,6 @@ export function FeedbackTrendChart({ rows }: Props) {
 
   const days = daysInMonth(cursor.year, cursor.month);
 
-  // Build aggregated dataset: x = day, key = qId -> avg of scale answers (averaged across submissions on that day)
   const aggregatedData = useMemo(() => {
     const buckets = new Map<number, Map<string, number[]>>();
     for (const r of rows) {
@@ -102,7 +140,6 @@ export function FeedbackTrendChart({ rows }: Props) {
     return out;
   }, [rows, cursor, days]);
 
-  // Per-question datasets for expanded view: one chart per questionnaire, lines = questions
   const perQuestionnaire = useMemo(() => {
     const result: Array<{
       id: string;
@@ -114,7 +151,7 @@ export function FeedbackTrendChart({ rows }: Props) {
       const scaleQs = info.questions.filter((q) => q.type === "scale");
       if (!scaleQs.length) continue;
 
-      const buckets = new Map<number, Map<string, number[]>>(); // day -> questionId -> values
+      const buckets = new Map<number, Map<string, number[]>>();
       for (const r of rows) {
         if (r.questionnaire_id !== qid) continue;
         const d = new Date(r.submitted_at);
@@ -167,6 +204,29 @@ export function FeedbackTrendChart({ rows }: Props) {
     else setCursor({ year: cursor.year, month: m });
   };
 
+  // Dialog rows
+  const dialogRows = useMemo(() => {
+    if (!dialog) return [];
+    const out: Array<{ user: string; value: number }> = [];
+    for (const r of rows) {
+      if (r.questionnaire_id !== dialog.questionnaireId) continue;
+      const d = new Date(r.submitted_at);
+      if (d.getFullYear() !== cursor.year || d.getMonth() !== cursor.month) continue;
+      if (d.getDate() !== dialog.day) continue;
+      const user = r.user_code ?? r.id.slice(0, 8);
+      if (dialog.kind === "aggregated") {
+        const v = avgScale(r.answers);
+        if (v !== null) out.push({ user, value: +v.toFixed(2) });
+      } else {
+        const a = r.answers.find((x) => x.questionId === dialog.question.id);
+        if (a && a.type === "scale" && typeof a.value === "number") {
+          out.push({ user, value: a.value });
+        }
+      }
+    }
+    return out.sort((a, b) => b.value - a.value);
+  }, [dialog, rows, cursor]);
+
   return (
     <section className="mb-6 rounded-xl border border-border bg-card p-4 shadow-soft">
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -190,7 +250,7 @@ export function FeedbackTrendChart({ rows }: Props) {
           </button>
         </div>
         <button
-          onClick={() => setExpanded((v) => !v)}
+          onClick={() => setExpanded(!expanded)}
           className={cn(
             "inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium transition-colors",
             expanded ? "bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-muted",
@@ -205,11 +265,26 @@ export function FeedbackTrendChart({ rows }: Props) {
       {!expanded ? (
         <>
           <p className="mb-2 text-xs text-muted-foreground">
-            Media voti per sondaggio
+            Media voti per sondaggio · clicca un punto per dettagli
           </p>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={aggregatedData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+              <LineChart
+                data={aggregatedData}
+                margin={{ top: 5, right: 10, left: -20, bottom: 0 }}
+                onClick={(e) => {
+                  const label = (e as { activeLabel?: string | number } | null)?.activeLabel;
+                  if (label === undefined || label === null) return;
+                  const day = Number(label);
+                  // open dialog for the first questionnaire that has data on this day
+                  const dayRow = aggregatedData[day - 1];
+                  if (!dayRow) return;
+                  const qid = questionnaireEntries.find(([id]) => dayRow[id] !== undefined)?.[0];
+                  if (!qid) return;
+                  const info = questionnaires.get(qid)!;
+                  setDialog({ kind: "aggregated", day, questionnaireId: qid, questionnaireName: info.name });
+                }}
+              >
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
                 <YAxis domain={[1, aggregatedMax]} allowDecimals={false} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
@@ -231,7 +306,8 @@ export function FeedbackTrendChart({ rows }: Props) {
                     name={info.name}
                     stroke={PALETTE[i % PALETTE.length]}
                     strokeWidth={2}
-                    dot={{ r: 3 }}
+                    dot={{ r: 3, style: { cursor: "pointer" } }}
+                    activeDot={{ r: 5, style: { cursor: "pointer" } }}
                     connectNulls
                   />
                 ))}
@@ -257,7 +333,22 @@ export function FeedbackTrendChart({ rows }: Props) {
                       <p className="mb-1 text-xs text-muted-foreground">{label}</p>
                       <div className="h-48 w-full">
                         <ResponsiveContainer width="100%" height="100%">
-                          <LineChart data={pq.data} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                          <LineChart
+                            data={pq.data}
+                            margin={{ top: 5, right: 10, left: -20, bottom: 0 }}
+                            onClick={(e) => {
+                              const label = (e as { activeLabel?: string | number } | null)?.activeLabel;
+                              if (label === undefined || label === null) return;
+                              const day = Number(label);
+                              setDialog({
+                                kind: "question",
+                                day,
+                                questionnaireId: pq.id,
+                                questionnaireName: pq.name,
+                                question: q,
+                              });
+                            }}
+                          >
                             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                             <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
                             <YAxis domain={[1, steps]} allowDecimals={false} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
@@ -276,7 +367,8 @@ export function FeedbackTrendChart({ rows }: Props) {
                               name={label}
                               stroke={color}
                               strokeWidth={2}
-                              dot={{ r: 3 }}
+                              dot={{ r: 3, style: { cursor: "pointer" } }}
+                              activeDot={{ r: 5, style: { cursor: "pointer" } }}
                               connectNulls
                             />
                           </LineChart>
@@ -290,6 +382,36 @@ export function FeedbackTrendChart({ rows }: Props) {
           ))}
         </div>
       )}
+
+      <Dialog open={!!dialog} onOpenChange={(o) => !o && setDialog(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif">
+              {dialog ? dayLabel(cursor.year, cursor.month, dialog.day) : ""}
+            </DialogTitle>
+            <DialogDescription>
+              {dialog?.kind === "question"
+                ? dialog.question.text || "Domanda"
+                : dialog?.questionnaireName}
+            </DialogDescription>
+          </DialogHeader>
+          {dialogRows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nessun voto in questo giorno.</p>
+          ) : (
+            <ul className="max-h-80 space-y-1.5 overflow-y-auto">
+              {dialogRows.map((r, i) => (
+                <li
+                  key={i}
+                  className="flex items-center justify-between rounded-md border border-border bg-muted/30 px-3 py-1.5 text-sm"
+                >
+                  <span className="font-mono text-xs">{r.user}</span>
+                  <span className="font-serif text-base text-primary">{r.value}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
