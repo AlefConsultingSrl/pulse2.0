@@ -85,7 +85,7 @@ function ImpostazioniPage() {
         .maybeSingle(),
       supabase.from("notification_log")
         .select("id, sent_at, status, onesignal_response")
-        .order("sent_at", { ascending: false }).limit(20),
+        .order("sent_at", { ascending: false }).limit(100),
       supabase.rpc("pulse_cron_is_active" as never).then(
         (r) => r,
         () => ({ data: null, error: { message: "rpc_unavailable" } }),
