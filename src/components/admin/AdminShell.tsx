@@ -37,6 +37,25 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   // Stato per creazione nuovo sottoinsieme
   const [showCreate, setShowCreate] = useState(false);
 
+  // Notifica mensile: il primo di ogni mese mostra un toast con i risultati
+  // del mese precedente. Mostrata una sola volta per mese, per browser.
+  useEffect(() => {
+    const now = new Date();
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const key = "admin:monthly-results-notified";
+    try {
+      if (localStorage.getItem(key) === ym) return;
+      const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const prevName = MONTH_NAMES_IT[prev.getMonth()];
+      toast(`Sono usciti i risultati delle analisi del mese di ${prevName}`, {
+        duration: 8000,
+      });
+      localStorage.setItem(key, ym);
+    } catch {
+      // localStorage non disponibile: ignora
+    }
+  }, []);
+
   return (
     <div className="min-h-screen bg-background">
       {/* Top bar mobile */}
