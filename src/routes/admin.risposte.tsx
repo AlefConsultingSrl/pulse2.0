@@ -376,6 +376,28 @@ function RispostePage() {
 
         <TabsContent value="analysis" className="space-y-5">
           <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">Risposte dovute dalle notifiche</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Solo un sondaggio per utente nei giorni in cui è stata inviata una notifica; gli altri vengono esclusi.
+                </p>
+              </div>
+              <button
+                onClick={() => setDueOnly((v) => !v)}
+                aria-pressed={dueOnly}
+                className={cn(
+                  "shrink-0 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
+                  dueOnly
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-foreground hover:bg-muted",
+                )}
+              >
+                {dueOnly ? "Attivo" : "Disattivo"}
+              </button>
+            </div>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
             <label className="text-xs uppercase tracking-wider text-muted-foreground">Filtra per codice utente</label>
             <div className="mt-1">
               <Select value={analysisUserFilter} onValueChange={setAnalysisUserFilter}>
