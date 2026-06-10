@@ -44,7 +44,7 @@ function RispostePage() {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [questionnaireMeta, setQuestionnaireMeta] = useState<{ id: string; name: string } | null>(null);
 
-  const [filterUser, setFilterUser] = useState("");
+  const [filterUser, setFilterUser] = useState("__all__");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [sortKey, setSortKey] = useState<string>("submitted_at");
@@ -95,7 +95,7 @@ function RispostePage() {
 
   const filtered = useMemo(() => {
     return rows.filter((r) => {
-      if (filterUser && !r.user_code.toLowerCase().includes(filterUser.toLowerCase())) return false;
+      if (filterUser !== "__all__" && !r.user_code.toLowerCase().includes(filterUser.toLowerCase())) return false;
       const t = new Date(r.submitted_at).getTime();
       if (from && t < new Date(from).getTime()) return false;
       if (to && t > new Date(to).getTime() + 86400000) return false;
@@ -302,7 +302,7 @@ function RispostePage() {
                     <SelectValue placeholder="Tutti gli utenti" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Tutti gli utenti</SelectItem>
+                    <SelectItem value="__all__">Tutti gli utenti</SelectItem>
                     {userCodes.map((c) => (
                       <SelectItem key={c} value={c}>{c}</SelectItem>
                     ))}
