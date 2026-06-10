@@ -146,6 +146,16 @@ export function FeedbackTrendChart({ rows }: Props) {
 
   const questionnaireEntries = Array.from(questionnaires.entries());
 
+  const aggregatedMax = useMemo(() => {
+    let max = 0;
+    for (const [, info] of questionnaires) {
+      for (const q of info.questions) {
+        if (q.type === "scale" && q.steps > max) max = q.steps;
+      }
+    }
+    return max || 10;
+  }, [questionnaires]);
+
   const goPrev = () => {
     const m = cursor.month - 1;
     if (m < 0) setCursor({ year: cursor.year - 1, month: 11 });
