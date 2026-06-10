@@ -39,6 +39,15 @@ function daysInMonth(year: number, month: number): number {
   return new Date(year, month + 1, 0).getDate();
 }
 
+const WEEKDAY_NAMES = [
+  "domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato",
+];
+
+function dayLabel(year: number, month: number, day: number): string {
+  const d = new Date(year, month, day);
+  return `${WEEKDAY_NAMES[d.getDay()]} ${day}`;
+}
+
 const MONTH_NAMES = [
   "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
   "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre",
@@ -137,6 +146,16 @@ export function FeedbackTrendChart({ rows }: Props) {
 
   const questionnaireEntries = Array.from(questionnaires.entries());
 
+  const aggregatedMax = useMemo(() => {
+    let max = 0;
+    for (const [, info] of questionnaires) {
+      for (const q of info.questions) {
+        if (q.type === "scale" && q.steps > max) max = q.steps;
+      }
+    }
+    return max || 10;
+  }, [questionnaires]);
+
   const goPrev = () => {
     const m = cursor.month - 1;
     if (m < 0) setCursor({ year: cursor.year - 1, month: 11 });
@@ -193,7 +212,7 @@ export function FeedbackTrendChart({ rows }: Props) {
               <LineChart data={aggregatedData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                <YAxis domain={[0, "auto"]} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                <YAxis domain={[1, aggregatedMax]} allowDecimals={false} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
                 <Tooltip
                   contentStyle={{
                     background: "hsl(var(--card))",
@@ -201,7 +220,7 @@ export function FeedbackTrendChart({ rows }: Props) {
                     borderRadius: 8,
                     fontSize: 12,
                   }}
-                  labelFormatter={(d) => `Giorno ${d}`}
+                  labelFormatter={(d) => dayLabel(cursor.year, cursor.month, Number(d))}
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 {questionnaireEntries.map(([qid, info], i) => (
@@ -221,47 +240,51 @@ export function FeedbackTrendChart({ rows }: Props) {
           </div>
         </>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {perQuestionnaire.length === 0 && (
             <p className="text-sm text-muted-foreground">Nessuna domanda a scala in questo mese.</p>
           )}
           {perQuestionnaire.map((pq) => (
             <div key={pq.id}>
-              <p className="mb-1 font-serif text-sm text-primary">{pq.name}</p>
-              <p className="mb-2 text-xs text-muted-foreground">Media per singola domanda</p>
-              <div className="h-56 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={pq.data} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                    <YAxis domain={[0, "auto"]} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                    <Tooltip
-                      contentStyle={{
-                        background: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: 8,
-                        fontSize: 12,
-                      }}
-                      labelFormatter={(d) => `Giorno ${d}`}
-                    />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
-                    {pq.questions.map((q, i) => {
-                      const label = q.text && q.text.length > 32 ? q.text.slice(0, 32) + "…" : q.text || `Domanda ${i + 1}`;
-                      return (
-                        <Line
-                          key={q.id}
-                          type="monotone"
-                          dataKey={q.id}
-                          name={label}
-                          stroke={PALETTE[i % PALETTE.length]}
-                          strokeWidth={2}
-                          dot={{ r: 3 }}
-                          connectNulls
-                        />
-                      );
-                    })}
-                  </LineChart>
-                </ResponsiveContainer>
+              <p className="mb-2 font-serif text-sm text-primary">{pq.name}</p>
+              <div className="space-y-4">
+                {pq.questions.map((q, i) => {
+                  const steps = q.type === "scale" ? q.steps : 10;
+                  const label = q.text || `Domanda ${i + 1}`;
+                  const color = PALETTE[i % PALETTE.length];
+                  return (
+                    <div key={q.id}>
+                      <p className="mb-1 text-xs text-muted-foreground">{label}</p>
+                      <div className="h-48 w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={pq.data} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                            <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                            <YAxis domain={[1, steps]} allowDecimals={false} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                            <Tooltip
+                              contentStyle={{
+                                background: "hsl(var(--card))",
+                                border: "1px solid hsl(var(--border))",
+                                borderRadius: 8,
+                                fontSize: 12,
+                              }}
+                              labelFormatter={(d) => dayLabel(cursor.year, cursor.month, Number(d))}
+                            />
+                            <Line
+                              type="monotone"
+                              dataKey={q.id}
+                              name={label}
+                              stroke={color}
+                              strokeWidth={2}
+                              dot={{ r: 3 }}
+                              connectNulls
+                            />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ))}
