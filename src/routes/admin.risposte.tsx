@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { FeedbackTrendChart } from "@/components/FeedbackTrendChart";
+import type { MyFeedbackItem } from "@/lib/storico.functions";
 import { useAdminSubset } from "@/components/admin/AdminSubsetContext";
 
 export const Route = createFileRoute("/admin/risposte")({
@@ -39,6 +41,7 @@ function RispostePage() {
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<Row[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [questionnaireMeta, setQuestionnaireMeta] = useState<{ id: string; name: string } | null>(null);
 
   const [filterUser, setFilterUser] = useState("");
   const [from, setFrom] = useState("");
@@ -50,6 +53,7 @@ function RispostePage() {
 
   // Analysis month filter: "all" or YYYY-MM
   const [analysisScope, setAnalysisScope] = useState<string>("all");
+  const [analysisUserFilter, setAnalysisUserFilter] = useState("");
 
   // Delete confirmation
   const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
@@ -62,7 +66,7 @@ function RispostePage() {
     (async () => {
       const [fbRes, qRes] = await Promise.all([
         supabase.from("feedback_responses").select("id, user_code, submitted_at, answers").eq("subset_id", subsetId).order("submitted_at", { ascending: false }),
-        supabase.from("questionnaires").select("questions").eq("subset_id", subsetId).eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("questionnaires").select("id, name, questions").eq("subset_id", subsetId).eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (cancel) return;
       setRows((fbRes.data ?? []).map((r) => ({
@@ -70,6 +74,7 @@ function RispostePage() {
         answers: (r.answers as unknown as Answer[]) ?? [],
       })));
       setQuestions(((qRes.data?.questions as unknown as Question[]) ?? []));
+      setQuestionnaireMeta(qRes.data ? { id: qRes.data.id, name: qRes.data.name } : null);
       setLoading(false);
     })();
     return () => { cancel = true; };
@@ -129,10 +134,16 @@ function RispostePage() {
     return Array.from(set).sort().reverse();
   }, [rows]);
 
+  const userFilteredRows = useMemo(() => {
+    const q = analysisUserFilter.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) => r.user_code.toLowerCase().includes(q));
+  }, [rows, analysisUserFilter]);
+
   const analysisRows = useMemo(() => {
-    if (analysisScope === "all") return rows;
-    return rows.filter((r) => ymRome(r.submitted_at) === analysisScope);
-  }, [rows, analysisScope]);
+    if (analysisScope === "all") return userFilteredRows;
+    return userFilteredRows.filter((r) => ymRome(r.submitted_at) === analysisScope);
+  }, [userFilteredRows, analysisScope]);
 
   const prevMonthScope = useMemo(() => {
     if (analysisScope === "all") return null;
@@ -143,8 +154,32 @@ function RispostePage() {
 
   const prevAnalysisRows = useMemo(() => {
     if (!prevMonthScope) return null;
-    return rows.filter((r) => ymRome(r.submitted_at) === prevMonthScope);
-  }, [rows, prevMonthScope]);
+    return userFilteredRows.filter((r) => ymRome(r.submitted_at) === prevMonthScope);
+  }, [userFilteredRows, prevMonthScope]);
+
+  // Map admin rows to the shape FeedbackTrendChart expects
+  const trendItems = useMemo<MyFeedbackItem[]>(() => {
+    if (!questionnaireMeta) return [];
+    return userFilteredRows.map((r) => ({
+      id: r.id,
+      submitted_at: r.submitted_at,
+      questionnaire_id: questionnaireMeta.id,
+      answers: r.answers,
+      questionnaire: { name: questionnaireMeta.name, questions },
+    }));
+  }, [userFilteredRows, questionnaireMeta, questions]);
+
+  // Monthly average of scale answers for the selected scope
+  const monthlyAverage = useMemo(() => {
+    const vals: number[] = [];
+    for (const r of analysisRows) {
+      for (const a of r.answers ?? []) {
+        if (a.type === "scale" && typeof a.value === "number") vals.push(a.value);
+      }
+    }
+    if (!vals.length) return null;
+    return vals.reduce((a, b) => a + b, 0) / vals.length;
+  }, [analysisRows]);
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
@@ -270,12 +305,41 @@ function RispostePage() {
         </TabsContent>
 
         <TabsContent value="analysis" className="space-y-5">
+          <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">Filtra per codice utente</label>
+            <div className="relative mt-1">
+              <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+              <input
+                value={analysisUserFilter}
+                onChange={(e) => setAnalysisUserFilter(e.target.value)}
+                placeholder="USR-…  (lascia vuoto per tutti)"
+                className="w-full rounded-md border border-input bg-background py-2 pl-8 pr-3 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              Media voti {analysisScope === "all" ? "complessiva" : monthLabel(analysisScope)}
+              {analysisUserFilter.trim() ? ` · ${analysisUserFilter.trim()}` : ""}
+            </p>
+            <p className="mt-1 font-serif text-3xl text-primary">
+              {monthlyAverage !== null ? monthlyAverage.toFixed(2) : "—"}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              su {analysisRows.length} risposte
+            </p>
+          </div>
+
+          {trendItems.length > 0 && <FeedbackTrendChart rows={trendItems} />}
+
           <MonthSelector
             months={availableMonths}
             value={analysisScope}
             onChange={setAnalysisScope}
-            counts={rows}
+            counts={userFilteredRows}
           />
+
 
           <div className="flex items-baseline justify-between">
             <h3 className="font-serif text-xl text-foreground">
