@@ -435,11 +435,13 @@ function ImpostazioniPage() {
         </div>
       </section>
 
-      {/* Log notifiche, raggruppato per sottoinsieme */}
+      {/* Log notifiche del sottoinsieme corrente */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
         <div className="mb-4 flex items-center gap-2">
           <BellRing className="h-4 w-4 text-secondary" />
-          <h3 className="font-serif text-xl text-foreground">Log notifiche per sottoinsieme</h3>
+          <h3 className="font-serif text-xl text-foreground">
+            Log notifiche · {subset?.name ?? "—"}
+          </h3>
         </div>
         {(() => {
           // Raggruppa i log per subset_id estratto da onesignal_response.
