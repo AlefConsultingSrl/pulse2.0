@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { FeedbackTrendChart } from "@/components/FeedbackTrendChart";
+import type { MyFeedbackItem } from "@/lib/storico.functions";
 import { useAdminSubset } from "@/components/admin/AdminSubsetContext";
 
 export const Route = createFileRoute("/admin/risposte")({
