@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell, Legend,
 } from "recharts";
-import { Loader2, Download, FileSpreadsheet, ChevronUp, ChevronDown, Search, Trash2 } from "lucide-react";
+import { Loader2, Download, FileSpreadsheet, ChevronUp, ChevronDown, Trash2 } from "lucide-react";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import type { Answer, Question } from "@/lib/questionnaire-types";
@@ -296,10 +296,18 @@ function RispostePage() {
           <div className="grid gap-3 rounded-xl border border-border bg-card p-4 shadow-soft sm:grid-cols-3">
             <div>
               <label className="text-xs uppercase tracking-wider text-muted-foreground">Codice utente</label>
-              <div className="relative mt-1">
-                <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                <input value={filterUser} onChange={(e) => { setFilterUser(e.target.value); setPage(1); }}
-                  placeholder="USR-…" className="w-full rounded-md border border-input bg-background py-2 pl-8 pr-3 text-sm" />
+              <div className="mt-1">
+                <Select value={filterUser} onValueChange={(v) => { setFilterUser(v); setPage(1); }}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Tutti gli utenti" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">Tutti gli utenti</SelectItem>
+                    {userCodes.map((c) => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             <div>
