@@ -313,6 +313,15 @@ Deno.serve(async (req) => {
     const { appId, apiKey } = await getOneSignalConfig(supabase);
     const now = new Date();
     const results: Record<string, unknown>[] = [];
+
+    // Notifica mensile "risultati analisi" (1° del mese, 9:00 ora di Roma)
+    try {
+      const monthly = await processMonthlyResults(supabase, now, appId, apiKey);
+      results.push(...monthly);
+    } catch (e) {
+      results.push({ decision: "monthly_results_error", error: String(e instanceof Error ? e.message : e) });
+    }
+
     for (const s of schedules as unknown as ScheduleRow[]) {
       try {
         results.push(await processSchedule(supabase, s, now, appId, apiKey));
