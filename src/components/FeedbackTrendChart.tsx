@@ -212,7 +212,7 @@ export function FeedbackTrendChart({ rows }: Props) {
               <LineChart data={aggregatedData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                <YAxis domain={[0, "auto"]} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                <YAxis domain={[1, aggregatedMax]} allowDecimals={false} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
                 <Tooltip
                   contentStyle={{
                     background: "hsl(var(--card))",
@@ -220,7 +220,7 @@ export function FeedbackTrendChart({ rows }: Props) {
                     borderRadius: 8,
                     fontSize: 12,
                   }}
-                  labelFormatter={(d) => `Giorno ${d}`}
+                  labelFormatter={(d) => dayLabel(cursor.year, cursor.month, Number(d))}
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 {questionnaireEntries.map(([qid, info], i) => (
