@@ -69,9 +69,10 @@ function RispostePage() {
     let cancel = false;
     setLoading(true);
     (async () => {
-      const [fbRes, qRes] = await Promise.all([
+      const [fbRes, qRes, nlRes] = await Promise.all([
         supabase.from("feedback_responses").select("id, user_code, submitted_at, answers").eq("subset_id", subsetId).order("submitted_at", { ascending: false }),
         supabase.from("questionnaires").select("id, name, questions").eq("subset_id", subsetId).eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("notification_log").select("sent_at, status, onesignal_response").eq("status", "success").order("sent_at", { ascending: false }).limit(500),
       ]);
       if (cancel) return;
       setRows((fbRes.data ?? []).map((r) => ({
@@ -80,6 +81,13 @@ function RispostePage() {
       })));
       setQuestions(((qRes.data?.questions as unknown as Question[]) ?? []));
       setQuestionnaireMeta(qRes.data ? { id: qRes.data.id, name: qRes.data.name } : null);
+      const times = (nlRes.data ?? [])
+        .filter((l) => {
+          const r = l.onesignal_response as { subset_id?: string } | null;
+          return r?.subset_id === subsetId;
+        })
+        .map((l) => new Date(l.sent_at as string).getTime());
+      setNotifTimes(times);
       setLoading(false);
     })();
     return () => { cancel = true; };
