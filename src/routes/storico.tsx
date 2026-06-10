@@ -5,6 +5,7 @@ import { getUserCode, getUserSubset } from "@/lib/user-identity";
 
 import { getMyFeedback, type MyFeedbackItem } from "@/lib/storico.functions";
 import { cn } from "@/lib/utils";
+import { FeedbackTrendChart } from "@/components/FeedbackTrendChart";
 
 export const Route = createFileRoute("/storico")({
   ssr: false,
