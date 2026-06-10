@@ -57,6 +57,8 @@ function RispostePage() {
   const [chartCursor, setChartCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
   const [chartExpanded, setChartExpanded] = useState(false);
   const [analysisUserFilter, setAnalysisUserFilter] = useState("__all__");
+  const [dueOnly, setDueOnly] = useState(false);
+  const [notifTimes, setNotifTimes] = useState<number[]>([]);
 
   // Delete confirmation
   const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
@@ -67,9 +69,10 @@ function RispostePage() {
     let cancel = false;
     setLoading(true);
     (async () => {
-      const [fbRes, qRes] = await Promise.all([
+      const [fbRes, qRes, nlRes] = await Promise.all([
         supabase.from("feedback_responses").select("id, user_code, submitted_at, answers").eq("subset_id", subsetId).order("submitted_at", { ascending: false }),
         supabase.from("questionnaires").select("id, name, questions").eq("subset_id", subsetId).eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("notification_log").select("sent_at, status, onesignal_response").eq("status", "success").order("sent_at", { ascending: false }).limit(500),
       ]);
       if (cancel) return;
       setRows((fbRes.data ?? []).map((r) => ({
@@ -78,6 +81,13 @@ function RispostePage() {
       })));
       setQuestions(((qRes.data?.questions as unknown as Question[]) ?? []));
       setQuestionnaireMeta(qRes.data ? { id: qRes.data.id, name: qRes.data.name } : null);
+      const times = (nlRes.data ?? [])
+        .filter((l) => {
+          const r = l.onesignal_response as { subset_id?: string } | null;
+          return r?.subset_id === subsetId;
+        })
+        .map((l) => new Date(l.sent_at as string).getTime());
+      setNotifTimes(times);
       setLoading(false);
     })();
     return () => { cancel = true; };
@@ -135,10 +145,42 @@ function RispostePage() {
     return Array.from(new Set(rows.map((r) => r.user_code))).sort();
   }, [rows]);
 
+  // When dueOnly: keep only responses on days where a notification was sent
+  // for this subset, and for each (user, day) pick the response closest in
+  // time to any notification on that day.
+  const analysisRows = useMemo(() => {
+    if (!dueOnly) return rows;
+    if (!notifTimes.length) return [];
+    const dayKey = (t: number) =>
+      new Date(t).toLocaleDateString("sv-SE", { timeZone: TZ });
+    const timesByDay = new Map<string, number[]>();
+    for (const t of notifTimes) {
+      const k = dayKey(t);
+      if (!timesByDay.has(k)) timesByDay.set(k, []);
+      timesByDay.get(k)!.push(t);
+    }
+    const best = new Map<string, { row: Row; dist: number }>();
+    for (const r of rows) {
+      const t = new Date(r.submitted_at).getTime();
+      const k = dayKey(t);
+      const ts = timesByDay.get(k);
+      if (!ts) continue;
+      let minD = Infinity;
+      for (const nt of ts) {
+        const d = Math.abs(t - nt);
+        if (d < minD) minD = d;
+      }
+      const key = `${r.user_code}::${k}`;
+      const cur = best.get(key);
+      if (!cur || minD < cur.dist) best.set(key, { row: r, dist: minD });
+    }
+    return Array.from(best.values()).map((x) => x.row);
+  }, [rows, dueOnly, notifTimes]);
+
   const userFilteredRows = useMemo(() => {
-    if (analysisUserFilter === "__all__") return rows;
-    return rows.filter((r) => r.user_code === analysisUserFilter);
-  }, [rows, analysisUserFilter]);
+    if (analysisUserFilter === "__all__") return analysisRows;
+    return analysisRows.filter((r) => r.user_code === analysisUserFilter);
+  }, [analysisRows, analysisUserFilter]);
 
   // Rows in the month currently selected on the chart
   const monthRows = useMemo(() => {
@@ -333,6 +375,28 @@ function RispostePage() {
         </TabsContent>
 
         <TabsContent value="analysis" className="space-y-5">
+          <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">Risposte dovute dalle notifiche</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Solo un sondaggio per utente nei giorni in cui è stata inviata una notifica; gli altri vengono esclusi.
+                </p>
+              </div>
+              <button
+                onClick={() => setDueOnly((v) => !v)}
+                aria-pressed={dueOnly}
+                className={cn(
+                  "shrink-0 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
+                  dueOnly
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-foreground hover:bg-muted",
+                )}
+              >
+                {dueOnly ? "Attivo" : "Disattivo"}
+              </button>
+            </div>
+          </div>
           <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
             <label className="text-xs uppercase tracking-wider text-muted-foreground">Filtra per codice utente</label>
             <div className="mt-1">
