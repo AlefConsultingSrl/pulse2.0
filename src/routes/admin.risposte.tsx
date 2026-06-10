@@ -57,6 +57,8 @@ function RispostePage() {
   const [chartCursor, setChartCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
   const [chartExpanded, setChartExpanded] = useState(false);
   const [analysisUserFilter, setAnalysisUserFilter] = useState("__all__");
+  const [dueOnly, setDueOnly] = useState(false);
+  const [notifTimes, setNotifTimes] = useState<number[]>([]);
 
   // Delete confirmation
   const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
