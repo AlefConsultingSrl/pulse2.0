@@ -304,12 +304,6 @@ Deno.serve(async (req) => {
       .select("id, subset_id, active_days, time_window_start, time_window_end, frequency_per_week, next_scheduled_at, notification_title, notification_message, subsets:subsets!inner(code)");
     if (schedErr) throw schedErr;
 
-    if (!schedules || schedules.length === 0) {
-      return new Response(JSON.stringify({ decision: "no_schedules" }), {
-        headers: { ...cors, "Content-Type": "application/json" },
-      });
-    }
-
     const { appId, apiKey } = await getOneSignalConfig(supabase);
     const now = new Date();
     const results: Record<string, unknown>[] = [];
@@ -322,11 +316,15 @@ Deno.serve(async (req) => {
       results.push({ decision: "monthly_results_error", error: String(e instanceof Error ? e.message : e) });
     }
 
-    for (const s of schedules as unknown as ScheduleRow[]) {
-      try {
-        results.push(await processSchedule(supabase, s, now, appId, apiKey));
-      } catch (e) {
-        results.push({ subsetId: s.subset_id, decision: "error", error: String(e instanceof Error ? e.message : e) });
+    if (!schedules || schedules.length === 0) {
+      results.push({ decision: "no_schedules" });
+    } else {
+      for (const s of schedules as unknown as ScheduleRow[]) {
+        try {
+          results.push(await processSchedule(supabase, s, now, appId, apiKey));
+        } catch (e) {
+          results.push({ subsetId: s.subset_id, decision: "error", error: String(e instanceof Error ? e.message : e) });
+        }
       }
     }
     console.log(JSON.stringify({ at: now.toISOString(), results }));
