@@ -130,35 +130,23 @@ function RispostePage() {
     await downloadXLSX(`pulse-risposte-${todayStamp()}.xlsx`, header, data);
   };
 
-  // Available months for the analysis selector (descending)
-  const availableMonths = useMemo(() => {
-    const set = new Set<string>();
-    for (const r of rows) set.add(ymRome(r.submitted_at));
-    return Array.from(set).sort().reverse();
+  // Unique user codes for the dropdown filter
+  const userCodes = useMemo(() => {
+    return Array.from(new Set(rows.map((r) => r.user_code))).sort();
   }, [rows]);
 
   const userFilteredRows = useMemo(() => {
-    const q = analysisUserFilter.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) => r.user_code.toLowerCase().includes(q));
+    if (analysisUserFilter === "__all__") return rows;
+    return rows.filter((r) => r.user_code === analysisUserFilter);
   }, [rows, analysisUserFilter]);
 
-  const analysisRows = useMemo(() => {
-    if (analysisScope === "all") return userFilteredRows;
-    return userFilteredRows.filter((r) => ymRome(r.submitted_at) === analysisScope);
-  }, [userFilteredRows, analysisScope]);
-
-  const prevMonthScope = useMemo(() => {
-    if (analysisScope === "all") return null;
-    const [y, m] = analysisScope.split("-").map(Number);
-    const d = new Date(Date.UTC(y, m - 2, 1));
-    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-  }, [analysisScope]);
-
-  const prevAnalysisRows = useMemo(() => {
-    if (!prevMonthScope) return null;
-    return userFilteredRows.filter((r) => ymRome(r.submitted_at) === prevMonthScope);
-  }, [userFilteredRows, prevMonthScope]);
+  // Rows in the month currently selected on the chart
+  const monthRows = useMemo(() => {
+    return userFilteredRows.filter((r) => {
+      const d = new Date(r.submitted_at);
+      return d.getFullYear() === chartCursor.year && d.getMonth() === chartCursor.month;
+    });
+  }, [userFilteredRows, chartCursor]);
 
   // Map admin rows to the shape FeedbackTrendChart expects
   const trendItems = useMemo<MyFeedbackItem[]>(() => {
@@ -169,20 +157,42 @@ function RispostePage() {
       questionnaire_id: questionnaireMeta.id,
       answers: r.answers,
       questionnaire: { name: questionnaireMeta.name, questions },
+      user_code: r.user_code,
     }));
   }, [userFilteredRows, questionnaireMeta, questions]);
 
-  // Monthly average of scale answers for the selected scope
+  // Overall monthly average for the selected month
   const monthlyAverage = useMemo(() => {
     const vals: number[] = [];
-    for (const r of analysisRows) {
+    for (const r of monthRows) {
       for (const a of r.answers ?? []) {
         if (a.type === "scale" && typeof a.value === "number") vals.push(a.value);
       }
     }
     if (!vals.length) return null;
     return vals.reduce((a, b) => a + b, 0) / vals.length;
-  }, [analysisRows]);
+  }, [monthRows]);
+
+  // Per-question monthly averages (used when chart is expanded)
+  const perQuestionAverages = useMemo(() => {
+    return questions
+      .filter((q) => q.type === "scale")
+      .map((q) => {
+        const vals: number[] = [];
+        for (const r of monthRows) {
+          const a = r.answers.find((x) => x.questionId === q.id);
+          if (a && a.type === "scale" && typeof a.value === "number") vals.push(a.value);
+        }
+        return {
+          id: q.id,
+          text: q.text || "Domanda",
+          avg: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
+          n: vals.length,
+        };
+      });
+  }, [monthRows, questions]);
+
+  const monthLabelChart = `${MONTH_NAMES[chartCursor.month]} ${chartCursor.year}`;
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
