@@ -435,97 +435,64 @@ function ImpostazioniPage() {
         </div>
       </section>
 
-      {/* Log notifiche, raggruppato per sottoinsieme */}
+      {/* Log notifiche del sottoinsieme corrente */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
         <div className="mb-4 flex items-center gap-2">
           <BellRing className="h-4 w-4 text-secondary" />
-          <h3 className="font-serif text-xl text-foreground">Log notifiche per sottoinsieme</h3>
+          <h3 className="font-serif text-xl text-foreground">
+            Log notifiche · {subset?.name ?? "—"}
+          </h3>
         </div>
         {(() => {
-          // Raggruppa i log per subset_id estratto da onesignal_response.
-          const groups = new Map<string, { name: string; code: string; rows: LogRow[] }>();
-          const subsetNameById = new Map<string, { name: string; code: string }>();
-          for (const s of allSubsets) subsetNameById.set(s.id, { name: s.name, code: s.code });
-          for (const l of logs) {
+          // Mostra solo i log del sottoinsieme corrente; scarta quelli senza subset_id
+          // o di altri sottoinsiemi.
+          const filtered = logs.filter((l) => {
             const resp = (l.onesignal_response ?? {}) as Record<string, unknown>;
-            const sid = (resp.subset_id as string) ?? "__unknown__";
-            const scode = (resp.subset_code as string) ?? "";
-            const meta = subsetNameById.get(sid);
-            const key = sid;
-            if (!groups.has(key)) {
-              groups.set(key, {
-                name: meta?.name ?? (sid === "__unknown__" ? "Senza sottoinsieme" : "Sottoinsieme rimosso"),
-                code: meta?.code ?? scode,
-                rows: [],
-              });
-            }
-            groups.get(key)!.rows.push(l);
-          }
-          if (logs.length === 0) {
-            return <p className="text-sm text-muted-foreground">Nessun invio registrato.</p>;
-          }
-          // Ordina i gruppi: prima il sottoinsieme corrente, poi per nome.
-          const entries = Array.from(groups.entries()).sort(([aId, a], [bId, b]) => {
-            if (aId === subsetId) return -1;
-            if (bId === subsetId) return 1;
-            return a.name.localeCompare(b.name);
+            const sid = resp.subset_id as string | undefined;
+            return Boolean(sid) && sid === subsetId;
           });
+          if (filtered.length === 0) {
+            return <p className="text-sm text-muted-foreground">Nessun invio registrato per questo sottoinsieme.</p>;
+          }
+          const rows = filtered.slice(0, 20);
           return (
-            <div className="space-y-5">
-              {entries.map(([sid, g]) => (
-                <div key={sid} className="rounded-lg border border-border/60 bg-background/40">
-                  <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
-                    <div className="flex items-center gap-2">
-                      <Layers className="h-3.5 w-3.5 text-secondary" />
-                      <span className="font-serif text-sm text-foreground">{g.name}</span>
-                      {g.code && (
-                        <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                          {g.code}
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[11px] text-muted-foreground">{g.rows.length} invii</span>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
-                          <th className="px-3 py-2">Data e ora</th>
-                          <th className="px-3 py-2">Esito</th>
-                          <th className="px-3 py-2">Tipo</th>
-                          <th className="px-3 py-2">Risposta OneSignal</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {g.rows.slice(0, 20).map((l) => {
-                          const resp = (l.onesignal_response ?? {}) as Record<string, unknown>;
-                          const source = (resp.source as string) ?? "—";
-                          return (
-                            <tr key={l.id} className="border-b border-border/40 align-top">
-                              <td className="px-3 py-2 whitespace-nowrap">{new Date(l.sent_at).toLocaleString("it-IT")}</td>
-                              <td className="px-3 py-2">
-                                {l.status === "success" ? (
-                                  <span className="inline-flex items-center gap-1 text-secondary">
-                                    <CheckCircle2 className="h-4 w-4" /> success
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 text-destructive">
-                                    <XCircle className="h-4 w-4" /> failed
-                                  </span>
-                                )}
-                              </td>
-                              <td className="px-3 py-2 text-xs text-muted-foreground">{source}</td>
-                              <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                                <code className="line-clamp-2 break-all">{JSON.stringify(l.onesignal_response)}</code>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              ))}
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
+                    <th className="px-3 py-2">Data e ora</th>
+                    <th className="px-3 py-2">Esito</th>
+                    <th className="px-3 py-2">Tipo</th>
+                    <th className="px-3 py-2">Risposta OneSignal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((l) => {
+                    const resp = (l.onesignal_response ?? {}) as Record<string, unknown>;
+                    const source = (resp.source as string) ?? "—";
+                    return (
+                      <tr key={l.id} className="border-b border-border/40 align-top">
+                        <td className="px-3 py-2 whitespace-nowrap">{new Date(l.sent_at).toLocaleString("it-IT")}</td>
+                        <td className="px-3 py-2">
+                          {l.status === "success" ? (
+                            <span className="inline-flex items-center gap-1 text-secondary">
+                              <CheckCircle2 className="h-4 w-4" /> success
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-destructive">
+                              <XCircle className="h-4 w-4" /> failed
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-xs text-muted-foreground">{source}</td>
+                        <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                          <code className="line-clamp-2 break-all">{JSON.stringify(l.onesignal_response)}</code>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           );
         })()}
