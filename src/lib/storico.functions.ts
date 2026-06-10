@@ -8,6 +8,7 @@ export type MyFeedbackItem = {
   questionnaire_id: string;
   answers: Answer[];
   questionnaire: { name: string; questions: Question[] } | null;
+  user_code?: string;
 };
 
 const inputSchema = z.object({
