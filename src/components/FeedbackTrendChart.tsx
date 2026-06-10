@@ -39,6 +39,15 @@ function daysInMonth(year: number, month: number): number {
   return new Date(year, month + 1, 0).getDate();
 }
 
+const WEEKDAY_NAMES = [
+  "domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato",
+];
+
+function dayLabel(year: number, month: number, day: number): string {
+  const d = new Date(year, month, day);
+  return `${WEEKDAY_NAMES[d.getDay()]} ${day}`;
+}
+
 const MONTH_NAMES = [
   "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
   "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre",
