@@ -134,10 +134,16 @@ function RispostePage() {
     return Array.from(set).sort().reverse();
   }, [rows]);
 
+  const userFilteredRows = useMemo(() => {
+    const q = analysisUserFilter.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) => r.user_code.toLowerCase().includes(q));
+  }, [rows, analysisUserFilter]);
+
   const analysisRows = useMemo(() => {
-    if (analysisScope === "all") return rows;
-    return rows.filter((r) => ymRome(r.submitted_at) === analysisScope);
-  }, [rows, analysisScope]);
+    if (analysisScope === "all") return userFilteredRows;
+    return userFilteredRows.filter((r) => ymRome(r.submitted_at) === analysisScope);
+  }, [userFilteredRows, analysisScope]);
 
   const prevMonthScope = useMemo(() => {
     if (analysisScope === "all") return null;
@@ -148,8 +154,32 @@ function RispostePage() {
 
   const prevAnalysisRows = useMemo(() => {
     if (!prevMonthScope) return null;
-    return rows.filter((r) => ymRome(r.submitted_at) === prevMonthScope);
-  }, [rows, prevMonthScope]);
+    return userFilteredRows.filter((r) => ymRome(r.submitted_at) === prevMonthScope);
+  }, [userFilteredRows, prevMonthScope]);
+
+  // Map admin rows to the shape FeedbackTrendChart expects
+  const trendItems = useMemo<MyFeedbackItem[]>(() => {
+    if (!questionnaireMeta) return [];
+    return userFilteredRows.map((r) => ({
+      id: r.id,
+      submitted_at: r.submitted_at,
+      questionnaire_id: questionnaireMeta.id,
+      answers: r.answers,
+      questionnaire: { name: questionnaireMeta.name, questions },
+    }));
+  }, [userFilteredRows, questionnaireMeta, questions]);
+
+  // Monthly average of scale answers for the selected scope
+  const monthlyAverage = useMemo(() => {
+    const vals: number[] = [];
+    for (const r of analysisRows) {
+      for (const a of r.answers ?? []) {
+        if (a.type === "scale" && typeof a.value === "number") vals.push(a.value);
+      }
+    }
+    if (!vals.length) return null;
+    return vals.reduce((a, b) => a + b, 0) / vals.length;
+  }, [analysisRows]);
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
