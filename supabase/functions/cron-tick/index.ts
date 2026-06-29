@@ -179,9 +179,10 @@ async function processSchedule(
   }
 
   const success = osStatus === 200;
+  const recipients = (osJson as any)?.recipients ?? null;
   await supabase.from("notification_log").insert({
     status: success ? "success" : "failed",
-    onesignal_response: { http_status: osStatus, body: osJson, source: "scheduled", subset_id: subsetId, subset_code: subsetCode },
+    onesignal_response: { http_status: osStatus, body: osJson, recipients, source: "scheduled", subset_id: subsetId, subset_code: subsetCode },
   });
 
   const nowParts = getRomeParts(now);
