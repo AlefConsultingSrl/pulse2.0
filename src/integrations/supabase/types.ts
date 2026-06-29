@@ -215,6 +215,32 @@ export type Database = {
           },
         ]
       }
+      subset_subscribers: {
+        Row: {
+          last_seen_at: string
+          subset_id: string
+          user_code: string
+        }
+        Insert: {
+          last_seen_at?: string
+          subset_id: string
+          user_code: string
+        }
+        Update: {
+          last_seen_at?: string
+          subset_id?: string
+          user_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subset_subscribers_subset_id_fkey"
+            columns: ["subset_id"]
+            isOneToOne: false
+            referencedRelation: "subsets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subsets: {
         Row: {
           code: string

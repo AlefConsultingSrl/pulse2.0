@@ -200,6 +200,28 @@ function ImpostazioniPage() {
     await refreshSchedule();
   };
 
+  const [sendingTestMe, setSendingTestMe] = useState(false);
+  const sendTestToMe = async () => {
+    const myCode = typeof window !== "undefined" ? localStorage.getItem("pulse:user_code") : null;
+    if (!myCode) { alert("Non trovo il tuo user_code locale. Apri prima /profilo da questo dispositivo."); return; }
+    if (!confirm(`Inviare una notifica di test SOLO al tuo device (user_code = ${myCode})?`)) return;
+    setSendingTestMe(true);
+    const { data, error } = await supabase.functions.invoke("send-notifications", {
+      body: {
+        testUserCode: myCode,
+        subsetId, subsetCode: subset?.code,
+        title: "Pulse — Test",
+        message: "Notifica di test inviata dall'admin al tuo device.",
+      },
+    });
+    setSendingTestMe(false);
+    if (error) { alert("Errore: " + error.message); return; }
+    const recipients = (data as { recipients?: number } | null)?.recipients ?? "?";
+    alert(`Inviata. OneSignal recipients = ${recipients}. Se è 0, il device non è registrato (riapri la PWA e premi 'Re-sincronizza notifiche' nel profilo).`);
+    await refreshSchedule();
+  };
+
+
   const recalculateNext = async () => {
     if (!subsetId) return;
     setRecalculating(true);
@@ -322,6 +344,11 @@ function ImpostazioniPage() {
             className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent/90 disabled:opacity-60">
             {sendingNow ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             Invia ora
+          </button>
+          <button onClick={sendTestToMe} disabled={sendingTestMe}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-60">
+            {sendingTestMe ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            Invia test al mio device
           </button>
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
@@ -463,6 +490,8 @@ function ImpostazioniPage() {
                     <th className="px-3 py-2">Data e ora</th>
                     <th className="px-3 py-2">Esito</th>
                     <th className="px-3 py-2">Tipo</th>
+                    <th className="px-3 py-2">Destinatari</th>
+                    <th className="px-3 py-2">Modalità</th>
                     <th className="px-3 py-2">Risposta OneSignal</th>
                   </tr>
                 </thead>
@@ -470,6 +499,9 @@ function ImpostazioniPage() {
                   {rows.map((l) => {
                     const resp = (l.onesignal_response ?? {}) as Record<string, unknown>;
                     const source = (resp.source as string) ?? "—";
+                    const recipients = (resp.recipients as number | null | undefined);
+                    const mode = (resp.targeting_mode as string) ?? "—";
+                    const subs = (resp.subscribers_count as number | undefined);
                     return (
                       <tr key={l.id} className="border-b border-border/40 align-top">
                         <td className="px-3 py-2 whitespace-nowrap">{new Date(l.sent_at).toLocaleString("it-IT")}</td>
@@ -485,6 +517,13 @@ function ImpostazioniPage() {
                           )}
                         </td>
                         <td className="px-3 py-2 text-xs text-muted-foreground">{source}</td>
+                        <td className="px-3 py-2 text-xs">
+                          <span className={recipients === 0 ? "font-semibold text-destructive" : "text-foreground"}>
+                            {recipients ?? "—"}
+                          </span>
+                          {typeof subs === "number" && <span className="text-muted-foreground"> / {subs}</span>}
+                        </td>
+                        <td className="px-3 py-2 text-xs text-muted-foreground">{mode}</td>
                         <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
                           <code className="line-clamp-2 break-all">{JSON.stringify(l.onesignal_response)}</code>
                         </td>

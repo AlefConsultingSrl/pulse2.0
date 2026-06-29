@@ -85,24 +85,25 @@ export function initOneSignal(): Promise<boolean> {
 
 async function safeLogin(OneSignal: any): Promise<void> {
   const userCode = getUserCode();
-  if (!userCode) return;
-  try {
-    await OneSignal.login(userCode);
-    console.log('[OneSignal] login() chiamato con alias', userCode);
-  } catch (e) {
-    console.warn('[OneSignal] login() fallito', e);
+  if (userCode) {
+    try {
+      await OneSignal.login(userCode);
+      console.log('[OneSignal] login() chiamato con alias', userCode);
+    } catch (e) {
+      console.warn('[OneSignal] login() fallito', e);
+    }
   }
   await applySubsetTag(OneSignal);
 }
 
 async function applySubsetTag(OneSignal: any): Promise<void> {
   const subset = getUserSubset();
+  // Non rimuoviamo MAI il tag se il subset non è (ancora) impostato lato
+  // client: rischieremmo di azzerare un tag valido in casi di init prima del
+  // CodeEntry o tra istanze diverse della stessa PWA.
+  if (!subset) return;
   try {
-    if (subset) {
-      await OneSignal.User.addTag('subset_code', subset.code);
-    } else {
-      await OneSignal.User.removeTag('subset_code');
-    }
+    await OneSignal.User.addTag('subset_code', subset.code);
   } catch (e) {
     console.warn('[OneSignal] tag subset_code error', e);
   }
@@ -114,6 +115,16 @@ export async function syncSubsetTag(): Promise<void> {
   if (!ok || !window.OneSignal) return;
   await applySubsetTag(window.OneSignal);
 }
+
+/** Riallinea completamente l'identità OneSignal: login + tag.
+ *  Usato dal pulsante "Re-sincronizza notifiche" nel profilo utente. */
+export async function resyncOneSignalIdentity(): Promise<boolean> {
+  const ok = await initOneSignal();
+  if (!ok || !window.OneSignal) return false;
+  await safeLogin(window.OneSignal);
+  return true;
+}
+
 
 export async function isPushOptedIn(): Promise<boolean> {
   const ok = await initOneSignal();

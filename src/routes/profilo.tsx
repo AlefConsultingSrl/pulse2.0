@@ -1,8 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { User, Save, Check, Copy, Bell, BellOff, Loader2, LogOut, KeyRound, Smartphone, Info, ChevronDown, ChevronUp } from "lucide-react";
+import { User, Save, Check, Copy, Bell, BellOff, Loader2, LogOut, KeyRound, Smartphone, Info, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
 import { getUserAlias, getUserCode, setUserAlias, getUserSubset, clearUserSubset } from "@/lib/user-identity";
-import { initOneSignal, isPushOptedIn, setPushOptIn, getPushDiagnostics, type PushDiagnostics } from "@/lib/onesignal";
+import { initOneSignal, isPushOptedIn, setPushOptIn, getPushDiagnostics, resyncOneSignalIdentity, type PushDiagnostics } from "@/lib/onesignal";
+import { pingSubscriber } from "@/lib/subscriber";
 import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/profilo")({
@@ -57,8 +58,27 @@ function ProfiloPage() {
       }
       setPushChecking(false);
       await refreshDiag();
+      // Riallinea silenziosamente la mappa server user_code → subset_id.
+      pingSubscriber().catch(() => undefined);
     })();
   }, []);
+
+  const [resyncing, setResyncing] = useState(false);
+  const [resyncMsg, setResyncMsg] = useState<string | null>(null);
+  const handleResync = async () => {
+    setResyncing(true);
+    setResyncMsg(null);
+    try {
+      const ok = await resyncOneSignalIdentity();
+      const pinged = await pingSubscriber();
+      await refreshDiag();
+      setResyncMsg(ok && pinged ? "✅ Sincronizzazione completata." : ok ? "⚠️ Identità OneSignal aggiornata ma registrazione server fallita." : "❌ OneSignal non disponibile su questo device.");
+    } finally {
+      setResyncing(false);
+      setTimeout(() => setResyncMsg(null), 4000);
+    }
+  };
+
 
   const handleChangeSubset = () => {
     if (!confirm("Vuoi uscire e reinserire un nuovo codice di accesso? Il tuo codice anonimo e le tue risposte restano salvate.")) return;
@@ -215,6 +235,20 @@ function ProfiloPage() {
                 Il toggle è attivo ma il permesso di sistema non è stato concesso: nessuna notifica arriverà finché non lo concedi.
               </p>
             )}
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleResync}
+                disabled={resyncing || !pushAvailable}
+                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-60"
+              >
+                {resyncing ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                Re-sincronizza notifiche
+              </button>
+              {resyncMsg && <span className="text-[11px] text-muted-foreground">{resyncMsg}</span>}
+            </div>
+
 
             <button
               type="button"
