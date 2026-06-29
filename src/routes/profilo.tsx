@@ -56,6 +56,7 @@ function ProfiloPage() {
         }
       }
       setPushChecking(false);
+      await refreshDiag();
     })();
   }, []);
 
