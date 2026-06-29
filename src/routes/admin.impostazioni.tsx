@@ -345,6 +345,11 @@ function ImpostazioniPage() {
             {sendingNow ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             Invia ora
           </button>
+          <button onClick={sendTestToMe} disabled={sendingTestMe}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-60">
+            {sendingTestMe ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            Invia test al mio device
+          </button>
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
           Ultima notifica inviata: {fmt(lastSent)}
