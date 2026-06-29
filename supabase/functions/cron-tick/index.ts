@@ -279,14 +279,15 @@ async function processMonthlyResults(
       osJson = { error: String(e instanceof Error ? e.message : e) };
     }
     const success = osStatus === 200;
+    const recipients = (osJson as any)?.recipients ?? null;
     await supabase.from("notification_log").insert({
       status: success ? "success" : "failed",
       onesignal_response: {
-        http_status: osStatus, body: osJson, source: "monthly_results",
+        http_status: osStatus, body: osJson, recipients, source: "monthly_results",
         subset_id: s.id, subset_code: s.code, month_label: labelMonthName,
       },
     });
-    results.push({ subsetId: s.id, subsetCode: s.code, decision: success ? "monthly_results_sent" : "monthly_results_failed", osStatus });
+    results.push({ subsetId: s.id, subsetCode: s.code, decision: success ? "monthly_results_sent" : "monthly_results_failed", osStatus, recipients });
   }
   return results;
 }
