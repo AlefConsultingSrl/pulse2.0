@@ -58,8 +58,27 @@ function ProfiloPage() {
       }
       setPushChecking(false);
       await refreshDiag();
+      // Riallinea silenziosamente la mappa server user_code → subset_id.
+      pingSubscriber().catch(() => undefined);
     })();
   }, []);
+
+  const [resyncing, setResyncing] = useState(false);
+  const [resyncMsg, setResyncMsg] = useState<string | null>(null);
+  const handleResync = async () => {
+    setResyncing(true);
+    setResyncMsg(null);
+    try {
+      const ok = await resyncOneSignalIdentity();
+      const pinged = await pingSubscriber();
+      await refreshDiag();
+      setResyncMsg(ok && pinged ? "✅ Sincronizzazione completata." : ok ? "⚠️ Identità OneSignal aggiornata ma registrazione server fallita." : "❌ OneSignal non disponibile su questo device.");
+    } finally {
+      setResyncing(false);
+      setTimeout(() => setResyncMsg(null), 4000);
+    }
+  };
+
 
   const handleChangeSubset = () => {
     if (!confirm("Vuoi uscire e reinserire un nuovo codice di accesso? Il tuo codice anonimo e le tue risposte restano salvate.")) return;
