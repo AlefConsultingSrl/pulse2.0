@@ -29,6 +29,12 @@ function ProfiloPage() {
   const [pushChecking, setPushChecking] = useState(true);
   const [pushOn, setPushOn] = useState(true);
   const [pushBusy, setPushBusy] = useState(false);
+  const [diag, setDiag] = useState<PushDiagnostics | null>(null);
+  const [showDiag, setShowDiag] = useState(false);
+
+  const refreshDiag = async () => {
+    try { setDiag(await getPushDiagnostics()); } catch { /* noop */ }
+  };
 
   useEffect(() => {
     setCode(getUserCode());
