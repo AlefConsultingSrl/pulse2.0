@@ -200,6 +200,28 @@ function ImpostazioniPage() {
     await refreshSchedule();
   };
 
+  const [sendingTestMe, setSendingTestMe] = useState(false);
+  const sendTestToMe = async () => {
+    const myCode = typeof window !== "undefined" ? localStorage.getItem("pulse:user_code") : null;
+    if (!myCode) { alert("Non trovo il tuo user_code locale. Apri prima /profilo da questo dispositivo."); return; }
+    if (!confirm(`Inviare una notifica di test SOLO al tuo device (user_code = ${myCode})?`)) return;
+    setSendingTestMe(true);
+    const { data, error } = await supabase.functions.invoke("send-notifications", {
+      body: {
+        testUserCode: myCode,
+        subsetId, subsetCode: subset?.code,
+        title: "Pulse — Test",
+        message: "Notifica di test inviata dall'admin al tuo device.",
+      },
+    });
+    setSendingTestMe(false);
+    if (error) { alert("Errore: " + error.message); return; }
+    const recipients = (data as { recipients?: number } | null)?.recipients ?? "?";
+    alert(`Inviata. OneSignal recipients = ${recipients}. Se è 0, il device non è registrato (riapri la PWA e premi 'Re-sincronizza notifiche' nel profilo).`);
+    await refreshSchedule();
+  };
+
+
   const recalculateNext = async () => {
     if (!subsetId) return;
     setRecalculating(true);
