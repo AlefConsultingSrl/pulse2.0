@@ -125,6 +125,64 @@ export async function isPushOptedIn(): Promise<boolean> {
   }
 }
 
+export type PushDiagnostics = {
+  isIOS: boolean;
+  iosVersion: string | null;
+  isStandalone: boolean;
+  notificationSupported: boolean;
+  serviceWorkerSupported: boolean;
+  pushManagerSupported: boolean;
+  notificationPermission: NotificationPermission | "unsupported";
+  oneSignalAvailable: boolean;
+  optedIn: boolean | null;
+  subscriptionId: string | null;
+  subsetCode: string | null;
+  userCode: string | null;
+};
+
+export async function getPushDiagnostics(): Promise<PushDiagnostics> {
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (/(Macintosh)/.test(ua) && typeof navigator !== "undefined" && (navigator as any).maxTouchPoints > 1);
+  const iosMatch = ua.match(/OS (\d+)[_.](\d+)(?:[_.](\d+))?/);
+  const iosVersion = iosMatch ? `${iosMatch[1]}.${iosMatch[2]}${iosMatch[3] ? "." + iosMatch[3] : ""}` : null;
+  const isStandalone =
+    typeof window !== "undefined" &&
+    ((window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      // iOS Safari legacy
+      (navigator as any).standalone === true);
+  const notificationSupported = typeof window !== "undefined" && "Notification" in window;
+  const serviceWorkerSupported = typeof navigator !== "undefined" && "serviceWorker" in navigator;
+  const pushManagerSupported = typeof window !== "undefined" && "PushManager" in window;
+  const notificationPermission: NotificationPermission | "unsupported" = notificationSupported
+    ? Notification.permission
+    : "unsupported";
+
+  const ok = await initOneSignal();
+  let optedIn: boolean | null = null;
+  let subscriptionId: string | null = null;
+  if (ok && window.OneSignal) {
+    try {
+      optedIn = Boolean(window.OneSignal.User?.PushSubscription?.optedIn);
+      subscriptionId = window.OneSignal.User?.PushSubscription?.id ?? null;
+    } catch { /* noop */ }
+  }
+  const subset = getUserSubset();
+  return {
+    isIOS,
+    iosVersion,
+    isStandalone,
+    notificationSupported,
+    serviceWorkerSupported,
+    pushManagerSupported,
+    notificationPermission,
+    oneSignalAvailable: ok,
+    optedIn,
+    subscriptionId,
+    subsetCode: subset?.code ?? null,
+    userCode: getUserCode() || null,
+  };
+}
+
 export async function setPushOptIn(opt: boolean): Promise<boolean> {
   console.log('[DEBUG] setPushOptIn chiamato', { opt });
   const ok = await initOneSignal();

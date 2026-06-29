@@ -72,10 +72,12 @@ Deno.serve(async (req) => {
     });
     const json = await res.json().catch(() => ({}));
     const success = res.ok && Boolean(json?.id);
+    const recipients = (json as any)?.recipients ?? null;
+
 
     await supabase.from("notification_log").insert({
       status: success ? "success" : "failed",
-      onesignal_response: { http_status: res.status, body: json, source: "manual", subset_id: subsetId, subset_code: subsetCode },
+      onesignal_response: { http_status: res.status, body: json, recipients, source: "manual", subset_id: subsetId, subset_code: subsetCode },
     });
 
     if (!success) {

@@ -1,8 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { User, Save, Check, Copy, Bell, BellOff, Loader2, LogOut, KeyRound } from "lucide-react";
+import { User, Save, Check, Copy, Bell, BellOff, Loader2, LogOut, KeyRound, Smartphone, Info, ChevronDown, ChevronUp } from "lucide-react";
 import { getUserAlias, getUserCode, setUserAlias, getUserSubset, clearUserSubset } from "@/lib/user-identity";
-import { initOneSignal, isPushOptedIn, setPushOptIn } from "@/lib/onesignal";
+import { initOneSignal, isPushOptedIn, setPushOptIn, getPushDiagnostics, type PushDiagnostics } from "@/lib/onesignal";
 import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/profilo")({
@@ -29,6 +29,12 @@ function ProfiloPage() {
   const [pushChecking, setPushChecking] = useState(true);
   const [pushOn, setPushOn] = useState(true);
   const [pushBusy, setPushBusy] = useState(false);
+  const [diag, setDiag] = useState<PushDiagnostics | null>(null);
+  const [showDiag, setShowDiag] = useState(false);
+
+  const refreshDiag = async () => {
+    try { setDiag(await getPushDiagnostics()); } catch { /* noop */ }
+  };
 
   useEffect(() => {
     setCode(getUserCode());
@@ -50,6 +56,7 @@ function ProfiloPage() {
         }
       }
       setPushChecking(false);
+      await refreshDiag();
     })();
   }, []);
 
@@ -82,7 +89,10 @@ function ProfiloPage() {
     if (ok) setPushOn(next);
     else setPushOn(await isPushOptedIn());
     setPushBusy(false);
+    await refreshDiag();
   };
+
+  const iosNeedsInstall = diag?.isIOS && !diag?.isStandalone;
 
   return (
     <main className="mx-auto max-w-md px-5 pt-10">
@@ -178,9 +188,61 @@ function ProfiloPage() {
                 Le notifiche non sono ancora configurate dall'amministratore.
               </p>
             )}
+            {!pushChecking && iosNeedsInstall && (
+              <div className="mt-3 rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-100">
+                <div className="flex items-start gap-2">
+                  <Smartphone className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div className="space-y-1">
+                    <p className="font-semibold">Su iPhone serve installare l'app</p>
+                    <p>Le notifiche su iOS arrivano solo se apri Pulse dall'icona sulla Home. Procedura:</p>
+                    <ol className="ml-4 list-decimal space-y-0.5">
+                      <li>Tocca il pulsante <strong>Condividi</strong> in basso in Safari.</li>
+                      <li>Scegli <strong>"Aggiungi alla schermata Home"</strong>.</li>
+                      <li>Apri Pulse dalla nuova icona e riattiva le notifiche.</li>
+                    </ol>
+                    <p className="pt-1 opacity-80">Richiede iPhone con iOS 16.4 o successivo.</p>
+                  </div>
+                </div>
+              </div>
+            )}
+            {!pushChecking && diag?.notificationPermission === "denied" && (
+              <p className="mt-2 rounded-md bg-destructive/10 p-2 text-xs text-destructive">
+                Hai bloccato le notifiche a livello di sistema. Riattivale da Impostazioni del dispositivo → Notifiche → Pulse.
+              </p>
+            )}
+            {!pushChecking && pushOn && diag?.notificationPermission === "default" && (
+              <p className="mt-2 rounded-md bg-amber-100 p-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+                Il toggle è attivo ma il permesso di sistema non è stato concesso: nessuna notifica arriverà finché non lo concedi.
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => { setShowDiag((v) => !v); void refreshDiag(); }}
+              className="mt-3 inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+            >
+              <Info className="h-3 w-3" />
+              Diagnostica notifiche
+              {showDiag ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+            </button>
+            {showDiag && diag && (
+              <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-md border border-border bg-muted/40 p-2 font-mono text-[10px] text-foreground">
+                <dt className="text-muted-foreground">iOS</dt><dd>{String(diag.isIOS)}{diag.iosVersion ? ` (${diag.iosVersion})` : ""}</dd>
+                <dt className="text-muted-foreground">PWA installata</dt><dd>{String(diag.isStandalone)}</dd>
+                <dt className="text-muted-foreground">Permesso</dt><dd>{diag.notificationPermission}</dd>
+                <dt className="text-muted-foreground">OneSignal</dt><dd>{String(diag.oneSignalAvailable)}</dd>
+                <dt className="text-muted-foreground">Opted-in</dt><dd>{String(diag.optedIn)}</dd>
+                <dt className="text-muted-foreground">Sub. ID</dt><dd className="truncate" title={diag.subscriptionId ?? ""}>{diag.subscriptionId ? diag.subscriptionId.slice(0, 12) + "…" : "—"}</dd>
+                <dt className="text-muted-foreground">Subset tag</dt><dd>{diag.subsetCode ?? "—"}</dd>
+                <dt className="text-muted-foreground">User code</dt><dd className="truncate">{diag.userCode ?? "—"}</dd>
+                <dt className="text-muted-foreground">SW supportato</dt><dd>{String(diag.serviceWorkerSupported)}</dd>
+                <dt className="text-muted-foreground">PushManager</dt><dd>{String(diag.pushManagerSupported)}</dd>
+              </dl>
+            )}
           </div>
         </div>
       </div>
+
 
       {/* Sottoinsieme corrente + logout */}
       <div className="mb-4 rounded-xl border border-border bg-card p-5 shadow-soft">
