@@ -89,7 +89,10 @@ function ProfiloPage() {
     if (ok) setPushOn(next);
     else setPushOn(await isPushOptedIn());
     setPushBusy(false);
+    await refreshDiag();
   };
+
+  const iosNeedsInstall = diag?.isIOS && !diag?.isStandalone;
 
   return (
     <main className="mx-auto max-w-md px-5 pt-10">
