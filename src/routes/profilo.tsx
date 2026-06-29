@@ -1,8 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { User, Save, Check, Copy, Bell, BellOff, Loader2, LogOut, KeyRound, Smartphone, Info, ChevronDown, ChevronUp } from "lucide-react";
+import { User, Save, Check, Copy, Bell, BellOff, Loader2, LogOut, KeyRound, Smartphone, Info, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
 import { getUserAlias, getUserCode, setUserAlias, getUserSubset, clearUserSubset } from "@/lib/user-identity";
-import { initOneSignal, isPushOptedIn, setPushOptIn, getPushDiagnostics, type PushDiagnostics } from "@/lib/onesignal";
+import { initOneSignal, isPushOptedIn, setPushOptIn, getPushDiagnostics, resyncOneSignalIdentity, type PushDiagnostics } from "@/lib/onesignal";
+import { pingSubscriber } from "@/lib/subscriber";
 import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/profilo")({
