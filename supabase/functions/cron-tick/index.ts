@@ -276,18 +276,32 @@ async function processMonthlyResults(
       continue;
     }
 
+    const { data: subs2 } = await supabase
+      .from("subset_subscribers")
+      .select("user_code")
+      .eq("subset_id", s.id);
+    const ids2 = ((subs2 ?? []) as Array<{ user_code: string }>).map((r) => r.user_code).filter(Boolean);
+    const mPayload: Record<string, unknown> = {
+      app_id: appId,
+      headings: { en: title, it: title },
+      contents: { en: message, it: message },
+    };
+    let mMode: "external_ids" | "tag_fallback" = "tag_fallback";
+    if (ids2.length > 0) {
+      mPayload.include_aliases = { external_id: ids2.slice(0, 2000) };
+      mPayload.target_channel = "push";
+      mMode = "external_ids";
+    } else {
+      mPayload.filters = [{ field: "tag", key: "subset_code", relation: "=", value: s.code }];
+    }
+
     let osStatus = 0;
     let osJson: unknown = null;
     try {
       const res = await fetch("https://onesignal.com/api/v1/notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Basic ${apiKey}` },
-        body: JSON.stringify({
-          app_id: appId,
-          filters: [{ field: "tag", key: "subset_code", relation: "=", value: s.code }],
-          headings: { en: title, it: title },
-          contents: { en: message, it: message },
-        }),
+        body: JSON.stringify(mPayload),
       });
       osStatus = res.status;
       osJson = await res.json().catch(() => ({}));
@@ -295,12 +309,13 @@ async function processMonthlyResults(
       osJson = { error: String(e instanceof Error ? e.message : e) };
     }
     const success = osStatus === 200;
-    const recipients = (osJson as any)?.recipients ?? null;
+    const recipients = (osJson as { recipients?: number })?.recipients ?? null;
     await supabase.from("notification_log").insert({
       status: success ? "success" : "failed",
       onesignal_response: {
         http_status: osStatus, body: osJson, recipients, source: "monthly_results",
         subset_id: s.id, subset_code: s.code, month_label: labelMonthName,
+        targeting_mode: mMode, subscribers_count: ids2.length,
       },
     });
     results.push({ subsetId: s.id, subsetCode: s.code, decision: success ? "monthly_results_sent" : "monthly_results_failed", osStatus, recipients });
