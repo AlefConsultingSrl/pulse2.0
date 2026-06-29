@@ -490,6 +490,8 @@ function ImpostazioniPage() {
                     <th className="px-3 py-2">Data e ora</th>
                     <th className="px-3 py-2">Esito</th>
                     <th className="px-3 py-2">Tipo</th>
+                    <th className="px-3 py-2">Destinatari</th>
+                    <th className="px-3 py-2">Modalità</th>
                     <th className="px-3 py-2">Risposta OneSignal</th>
                   </tr>
                 </thead>
@@ -497,6 +499,9 @@ function ImpostazioniPage() {
                   {rows.map((l) => {
                     const resp = (l.onesignal_response ?? {}) as Record<string, unknown>;
                     const source = (resp.source as string) ?? "—";
+                    const recipients = (resp.recipients as number | null | undefined);
+                    const mode = (resp.targeting_mode as string) ?? "—";
+                    const subs = (resp.subscribers_count as number | undefined);
                     return (
                       <tr key={l.id} className="border-b border-border/40 align-top">
                         <td className="px-3 py-2 whitespace-nowrap">{new Date(l.sent_at).toLocaleString("it-IT")}</td>
@@ -512,6 +517,13 @@ function ImpostazioniPage() {
                           )}
                         </td>
                         <td className="px-3 py-2 text-xs text-muted-foreground">{source}</td>
+                        <td className="px-3 py-2 text-xs">
+                          <span className={recipients === 0 ? "font-semibold text-destructive" : "text-foreground"}>
+                            {recipients ?? "—"}
+                          </span>
+                          {typeof subs === "number" && <span className="text-muted-foreground"> / {subs}</span>}
+                        </td>
+                        <td className="px-3 py-2 text-xs text-muted-foreground">{mode}</td>
                         <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
                           <code className="line-clamp-2 break-all">{JSON.stringify(l.onesignal_response)}</code>
                         </td>
