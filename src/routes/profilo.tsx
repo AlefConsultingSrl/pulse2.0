@@ -236,6 +236,20 @@ function ProfiloPage() {
               </p>
             )}
 
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleResync}
+                disabled={resyncing || !pushAvailable}
+                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-60"
+              >
+                {resyncing ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                Re-sincronizza notifiche
+              </button>
+              {resyncMsg && <span className="text-[11px] text-muted-foreground">{resyncMsg}</span>}
+            </div>
+
+
             <button
               type="button"
               onClick={() => { setShowDiag((v) => !v); void refreshDiag(); }}
