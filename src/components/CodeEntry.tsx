@@ -3,6 +3,7 @@ import { KeyRound, Loader2 } from "lucide-react";
 import { resolveSubsetByCode } from "@/lib/subsets.functions";
 import { setUserSubset } from "@/lib/user-identity";
 import { syncSubsetTag } from "@/lib/onesignal";
+import { pingSubscriber } from "@/lib/subscriber";
 
 export function CodeEntry({ onResolved }: { onResolved: () => void }) {
   const [code, setCode] = useState("");
@@ -28,6 +29,8 @@ export function CodeEntry({ onResolved }: { onResolved: () => void }) {
       setUserSubset({ id: subset.id, code: subset.code, name: subset.name });
       // Sincronizza il tag OneSignal in background, non bloccante.
       syncSubsetTag().catch(() => undefined);
+      // Registra l'iscritto a livello server per indirizzare le push per external_id.
+      pingSubscriber().catch(() => undefined);
       onResolved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Errore di rete.");
