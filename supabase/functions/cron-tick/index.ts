@@ -156,21 +156,33 @@ async function processSchedule(
     return { subsetId, subsetCode, decision: "onesignal_not_configured" };
   }
 
+  // Targeting: preferisci `include_aliases.external_id` (lista subscribers).
+  const { data: subs } = await supabase
+    .from("subset_subscribers")
+    .select("user_code")
+    .eq("subset_id", subsetId);
+  const ids = ((subs ?? []) as Array<{ user_code: string }>).map((r) => r.user_code).filter(Boolean);
+  const payload: Record<string, unknown> = {
+    app_id: appId,
+    headings: { en: schedule.notification_title || DEFAULT_TITLE, it: schedule.notification_title || DEFAULT_TITLE },
+    contents: { en: schedule.notification_message || DEFAULT_MSG, it: schedule.notification_message || DEFAULT_MSG },
+  };
+  let mode: "external_ids" | "tag_fallback" = "tag_fallback";
+  if (ids.length > 0) {
+    payload.include_aliases = { external_id: ids.slice(0, 2000) };
+    payload.target_channel = "push";
+    mode = "external_ids";
+  } else {
+    payload.filters = [{ field: "tag", key: "subset_code", relation: "=", value: subsetCode }];
+  }
+
   let osStatus = 0;
   let osJson: unknown = null;
   try {
     const res = await fetch("https://onesignal.com/api/v1/notifications", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Basic ${apiKey}`,
-      },
-      body: JSON.stringify({
-        app_id: appId,
-        filters: [{ field: "tag", key: "subset_code", relation: "=", value: subsetCode }],
-        headings: { en: schedule.notification_title || DEFAULT_TITLE, it: schedule.notification_title || DEFAULT_TITLE },
-        contents: { en: schedule.notification_message || DEFAULT_MSG, it: schedule.notification_message || DEFAULT_MSG },
-      }),
+      headers: { "Content-Type": "application/json", "Authorization": `Basic ${apiKey}` },
+      body: JSON.stringify(payload),
     });
     osStatus = res.status;
     osJson = await res.json().catch(() => ({}));
@@ -179,10 +191,14 @@ async function processSchedule(
   }
 
   const success = osStatus === 200;
-  const recipients = (osJson as any)?.recipients ?? null;
+  const recipients = (osJson as { recipients?: number })?.recipients ?? null;
   await supabase.from("notification_log").insert({
     status: success ? "success" : "failed",
-    onesignal_response: { http_status: osStatus, body: osJson, recipients, source: "scheduled", subset_id: subsetId, subset_code: subsetCode },
+    onesignal_response: {
+      http_status: osStatus, body: osJson, recipients,
+      source: "scheduled", subset_id: subsetId, subset_code: subsetCode,
+      targeting_mode: mode, subscribers_count: ids.length,
+    },
   });
 
   const nowParts = getRomeParts(now);
