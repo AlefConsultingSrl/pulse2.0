@@ -72,9 +72,8 @@ Deno.serve(async (req) => {
     });
     const json = await res.json().catch(() => ({}));
     const success = res.ok && Boolean(json?.id);
-
-    const success = res.ok && Boolean(json?.id);
     const recipients = (json as any)?.recipients ?? null;
+
 
     await supabase.from("notification_log").insert({
       status: success ? "success" : "failed",
