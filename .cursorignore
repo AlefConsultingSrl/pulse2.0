@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+
+# Lockfiles (rumorosi per il contesto AI)
+package-lock.json
+bun.lock
+bun.lockb
+pnpm-lock.yaml
+yarn.lock
+
+# Build / runtime artifacts
+dist/
+dist-ssr/
+.output/
+.vinxi/
+.tanstack/
+.nitro/
+.wrangler/
+*.local
+
+# Generated
+src/routeTree.gen.ts
+
+# Secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Logs & caches
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.cache/
+*.tsbuildinfo
+coverage/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Lovable metadata
+.lovable/
