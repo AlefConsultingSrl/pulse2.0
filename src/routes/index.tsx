@@ -72,7 +72,7 @@ function QuestionariPage() {
   if (loading) {
     return (
       <main className="mx-auto flex max-w-md items-center justify-center px-5 pt-20">
-        <Loader2 className="h-6 w-6 animate-spin text-secondary" />
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </main>
     );
   }
@@ -98,12 +98,12 @@ function EmptyState({ subsetName }: { subsetName: string }) {
   return (
     <main className="mx-auto max-w-md px-5 pt-10">
       <header className="mb-8">
-        <p className="text-xs font-medium uppercase tracking-widest text-secondary">Pulse · {subsetName}</p>
+        <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Pulse · {subsetName}</p>
         <h1 className="mt-1 font-serif text-4xl text-primary">Questionario</h1>
       </header>
       <div className="rounded-xl border border-border bg-card p-8 text-center shadow-soft">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-muted">
-          <ClipboardList className="h-7 w-7 text-secondary" />
+          <ClipboardList className="h-7 w-7 text-muted-foreground" />
         </div>
         <p className="mt-4 font-serif text-xl text-foreground">Nessun questionario attivo</p>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -200,14 +200,14 @@ function QuestionnaireRunner({ q, subsetId }: { q: ActiveQuestionnaire; subsetId
       {/* Progress */}
       <div className="mb-6">
         <div className="mb-2 flex items-center justify-between text-xs font-medium text-muted-foreground">
-          <span className="uppercase tracking-widest text-secondary">{q.name}</span>
+          <span className="uppercase tracking-widest text-muted-foreground">{q.name}</span>
           <span>
             Domanda {idx + 1} di {total} · {progress}%
           </span>
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-primary to-secondary transition-all duration-500"
+            className="h-full rounded-full bg-primary transition-all duration-500"
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -282,7 +282,7 @@ function QuestionnaireRunner({ q, subsetId }: { q: ActiveQuestionnaire; subsetId
         <button
           onClick={goBack}
           disabled={idx === 0}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-foreground/40 disabled:opacity-40"
         >
           <ChevronLeft className="h-4 w-4" /> Indietro
         </button>
@@ -290,7 +290,7 @@ function QuestionnaireRunner({ q, subsetId }: { q: ActiveQuestionnaire; subsetId
         {!isLast ? (
           <button
             onClick={goNext}
-            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
           >
             Avanti <ChevronRight className="h-4 w-4" />
           </button>
@@ -298,7 +298,7 @@ function QuestionnaireRunner({ q, subsetId }: { q: ActiveQuestionnaire; subsetId
           <button
             onClick={submit}
             disabled={submitting}
-            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-accent-foreground shadow transition-colors hover:bg-accent/90 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             Conferma feedback
@@ -341,8 +341,8 @@ function ScaleInput({
                 className={cn(
                   "relative z-10 flex h-9 w-9 items-center justify-center rounded-full border-2 text-xs font-semibold transition-all",
                   selected
-                    ? "scale-110 border-accent bg-accent text-accent-foreground shadow-md"
-                    : "border-border bg-card text-muted-foreground hover:border-secondary hover:text-secondary",
+                    ? "scale-110 border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-muted-foreground hover:border-foreground/40 hover:text-foreground",
                 )}
                 aria-label={`Valore ${s}`}
               >
@@ -375,19 +375,19 @@ function ClosedInput({
             type="button"
             onClick={() => onChange(opt)}
             className={cn(
-              "flex w-full items-center gap-3 rounded-lg border-2 px-4 py-3 text-left text-sm font-medium transition-all",
+              "flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition-all",
               selected
-                ? "border-accent bg-accent/10 text-foreground"
-                : "border-border bg-card text-foreground hover:border-secondary",
+                ? "border-foreground/70 bg-foreground/10 text-foreground"
+                : "border-border bg-card text-foreground hover:border-foreground/40",
             )}
           >
             <span
               className={cn(
                 "flex h-5 w-5 items-center justify-center rounded-full border-2 transition-colors",
-                selected ? "border-accent bg-accent" : "border-border",
+                selected ? "border-primary bg-primary" : "border-border",
               )}
             >
-              {selected && <Check className="h-3 w-3 text-accent-foreground" />}
+              {selected && <Check className="h-3 w-3 text-primary-foreground" />}
             </span>
             <span className="flex-1">{opt}</span>
           </button>
@@ -412,7 +412,7 @@ function OpenInput({
       onChange={(e) => onChange(e.target.value)}
       placeholder={q.placeholder ?? "Scrivi la tua risposta…"}
       rows={5}
-      className="w-full resize-y rounded-lg border-2 border-border bg-card px-4 py-3 text-sm text-foreground transition-colors placeholder:text-muted-foreground focus:border-secondary focus:outline-none"
+      className="w-full resize-y rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground transition-colors placeholder:text-muted-foreground/70 focus:border-foreground/40 focus:outline-none"
     />
   );
 }
@@ -420,7 +420,7 @@ function OpenInput({
 function ThankYou({ questionnaireName }: { questionnaireName: string }) {
   return (
     <main className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-md flex-col items-center justify-center px-5 text-center">
-      <div className="animate-pop-in flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-secondary to-accent shadow-elegant">
+      <div className="animate-pop-in flex h-20 w-20 items-center justify-center rounded-full border border-primary bg-primary">
         <Check className="h-10 w-10 text-primary-foreground" strokeWidth={3} />
       </div>
       <h1 className="mt-6 font-serif text-3xl text-primary">Grazie!</h1>

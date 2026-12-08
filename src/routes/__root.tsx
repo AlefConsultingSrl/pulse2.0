@@ -19,7 +19,7 @@ function NotFoundComponent() {
         </p>
         <Link
           to="/"
-          className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          className="mt-6 inline-flex items-center justify-center rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90"
         >
           Torna alla home
         </Link>
@@ -35,10 +35,11 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "Pulse — Feedback interni" },
       { name: "description", content: "Raccolta periodica di feedback interni." },
-      { name: "theme-color", content: "#1f4f5e" },
+      { name: "theme-color", content: "#0b1a33" },
+      { name: "color-scheme", content: "dark" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Pulse" },
-      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { property: "og:title", content: "Pulse — Feedback interni" },
       { name: "twitter:title", content: "Pulse — Feedback interni" },
       { property: "og:description", content: "Raccolta periodica di feedback interni." },
@@ -50,9 +51,6 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Work+Sans:wght@300;400;500;600&display=swap" },
       { rel: "manifest", href: `${import.meta.env.BASE_URL}manifest.webmanifest` },
       { rel: "apple-touch-icon", href: `${import.meta.env.BASE_URL}icon-192.png` },
       { rel: "icon", href: `${import.meta.env.BASE_URL}icon-192.png` },
@@ -63,13 +61,43 @@ export const Route = createRootRoute({
   notFoundComponent: NotFoundComponent,
 });
 
+const BOOT_CANVAS = `
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background-color: #0b1a33;
+  background-image:
+    radial-gradient(ellipse 120% 80% at 50% 0%, hsl(217 52% 19%) 0%, transparent 55%),
+    radial-gradient(ellipse 90% 70% at 50% 100%, hsl(222 48% 6%) 0%, transparent 50%);
+  background-attachment: fixed;
+  color: #f8fafc;
+  color-scheme: dark;
+}
+`;
+
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="it">
+    <html lang="it" style={{ backgroundColor: "#0b1a33", colorScheme: "dark" }}>
       <head>
+        <style dangerouslySetInnerHTML={{ __html: BOOT_CANVAS }} />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="preload"
+          as="style"
+          href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap"
+          // @ts-expect-error HTML onload swaps the preload into a stylesheet without blocking first paint
+          onload="this.onload=null;this.rel='stylesheet'"
+        />
+        <noscript>
+          <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap"
+          />
+        </noscript>
         <HeadContent />
       </head>
-      <body>
+      <body style={{ margin: 0, minHeight: "100%", backgroundColor: "#0b1a33", color: "#f8fafc" }}>
         {children}
         <Scripts />
       </body>

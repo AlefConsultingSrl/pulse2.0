@@ -41,7 +41,7 @@ export function CodeEntry({ onResolved }: { onResolved: () => void }) {
   return (
     <main className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-md flex-col items-center justify-center px-5">
       <header className="mb-8 text-center">
-        <p className="text-xs font-medium uppercase tracking-widest text-secondary">Pulse</p>
+        <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Pulse</p>
         <h1 className="mt-1 font-serif text-4xl text-primary">Inizia ora!</h1>
         <p className="mt-3 text-sm text-muted-foreground">
           Inserisci il codice fornito dal tuo referente per accedere al questionario.
@@ -63,12 +63,12 @@ export function CodeEntry({ onResolved }: { onResolved: () => void }) {
             placeholder="ES. TEAM-A"
             autoFocus
             autoCapitalize="characters"
-            className="w-full rounded-md border-2 border-border bg-background py-2.5 pl-9 pr-3 font-mono text-sm uppercase tracking-wider text-foreground focus:border-secondary focus:outline-none"
+            className="w-full rounded-xl border border-border bg-card py-2.5 pl-9 pr-3 font-mono text-sm uppercase tracking-wider text-foreground focus:border-foreground/40 focus:outline-none"
           />
         </div>
 
         {error && (
-          <p className="mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
+          <p className="mt-3 rounded-xl border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
             {error}
           </p>
         )}
@@ -76,7 +76,7 @@ export function CodeEntry({ onResolved }: { onResolved: () => void }) {
         <button
           type="submit"
           disabled={submitting}
-          className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+          className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"
         >
           {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           Accedi

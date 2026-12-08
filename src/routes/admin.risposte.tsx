@@ -265,7 +265,7 @@ function RispostePage() {
     setDeleteTarget(null);
   };
 
-  if (loading) return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-secondary" /></div>;
+  if (loading) return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
 
   return (
     <div className="space-y-6">
@@ -275,10 +275,10 @@ function RispostePage() {
           <p className="mt-1 text-sm text-muted-foreground">{rows.length} totali</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={handleExportCSV} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm hover:bg-muted">
+          <button onClick={handleExportCSV} className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm hover:bg-muted">
             <Download className="h-4 w-4" /> CSV
           </button>
-          <button onClick={handleExportXLSX} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm hover:bg-muted">
+          <button onClick={handleExportXLSX} className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm hover:bg-muted">
             <FileSpreadsheet className="h-4 w-4" /> Excel
           </button>
         </div>
@@ -313,12 +313,12 @@ function RispostePage() {
             <div>
               <label className="text-xs uppercase tracking-wider text-muted-foreground">Dal</label>
               <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }}
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+                className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm" />
             </div>
             <div>
               <label className="text-xs uppercase tracking-wider text-muted-foreground">Al</label>
               <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }}
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+                className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm" />
             </div>
           </div>
 
@@ -357,7 +357,7 @@ function RispostePage() {
                       <td className="px-3 py-2.5 text-right">
                         <button
                           onClick={() => setDeleteTarget(r)}
-                          className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors"
+                          className="inline-flex items-center gap-1 rounded-xl border border-border bg-background px-2 py-1 text-xs text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors"
                           aria-label="Elimina risposta"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -375,9 +375,9 @@ function RispostePage() {
             <span className="text-muted-foreground">Pagina {page} di {totalPages}</span>
             <div className="flex gap-2">
               <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}
-                className="rounded-md border border-border bg-card px-3 py-1.5 hover:bg-muted disabled:opacity-40">‹ Prec</button>
+                className="rounded-xl border border-border bg-card px-3 py-1.5 hover:bg-muted disabled:opacity-40">‹ Prec</button>
               <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages}
-                className="rounded-md border border-border bg-card px-3 py-1.5 hover:bg-muted disabled:opacity-40">Succ ›</button>
+                className="rounded-xl border border-border bg-card px-3 py-1.5 hover:bg-muted disabled:opacity-40">Succ ›</button>
             </div>
           </div>
         </TabsContent>
@@ -395,7 +395,7 @@ function RispostePage() {
                 onClick={() => setDueOnly((v) => !v)}
                 aria-pressed={dueOnly}
                 className={cn(
-                  "shrink-0 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
+                  "shrink-0 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors",
                   dueOnly
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card text-foreground hover:bg-muted",
@@ -537,7 +537,7 @@ function Analysis({ q, rows, prevRows }: { q: Question; rows: Row[]; prevRows: R
     <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-wider text-secondary">{q.type === "scale" ? "Scala" : q.type === "closed" ? "Chiusa" : "Aperta"}</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">{q.type === "scale" ? "Scala" : q.type === "closed" ? "Chiusa" : "Aperta"}</p>
           <h4 className="mt-1 font-serif text-lg text-foreground">{q.text}</h4>
         </div>
         <span className="text-xs text-muted-foreground">{values.length} risposte</span>
@@ -577,17 +577,17 @@ function ScaleAnalysis({ q, values, prevValues }: { q: Extract<Question, { type:
   return (
     <div className="mt-3 space-y-3">
       <div className="grid grid-cols-3 gap-3 text-sm">
-        <div className="rounded-md bg-muted/40 px-3 py-2">
+        <div className="rounded-xl bg-muted/40 px-3 py-2">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Media</p>
           <p className="font-serif text-lg text-primary">{m !== null ? m.toFixed(2) : "—"}</p>
           <DeltaPill delta={dMean} />
         </div>
-        <div className="rounded-md bg-muted/40 px-3 py-2">
+        <div className="rounded-xl bg-muted/40 px-3 py-2">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Mediana</p>
           <p className="font-serif text-lg text-primary">{med !== null ? med.toFixed(2) : "—"}</p>
           <DeltaPill delta={dMed} />
         </div>
-        <div className="rounded-md bg-muted/40 px-3 py-2">
+        <div className="rounded-xl bg-muted/40 px-3 py-2">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Dev. std</p>
           <p className="font-serif text-lg text-primary">{sd !== null ? sd.toFixed(2) : "—"}</p>
           <DeltaPill delta={dSd} />
@@ -633,7 +633,7 @@ function OpenAnalysis({ values }: { values: string[] }) {
   return (
     <ul className="mt-3 space-y-2">
       {last.map((t, i) => (
-        <li key={i} className="rounded-md border border-border bg-muted/30 p-3 text-sm text-foreground">"{t}"</li>
+        <li key={i} className="rounded-xl border border-border bg-muted/30 p-3 text-sm text-foreground">"{t}"</li>
       ))}
     </ul>
   );
@@ -641,7 +641,7 @@ function OpenAnalysis({ values }: { values: string[] }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md bg-muted/40 px-3 py-2">
+    <div className="rounded-xl bg-muted/40 px-3 py-2">
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="font-serif text-lg text-primary">{value}</p>
     </div>

@@ -257,7 +257,7 @@ export function FeedbackTrendChart({
         <div className="flex items-center gap-1">
           <button
             onClick={goPrev}
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="rounded-xl p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
             aria-label="Mese precedente"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -267,7 +267,7 @@ export function FeedbackTrendChart({
           </p>
           <button
             onClick={goNext}
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="rounded-xl p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
             aria-label="Mese successivo"
           >
             <ChevronRight className="h-4 w-4" />
@@ -276,7 +276,7 @@ export function FeedbackTrendChart({
         <button
           onClick={() => setExpanded(!expanded)}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium transition-colors",
+            "inline-flex items-center gap-1.5 rounded-xl border border-border px-2.5 py-1.5 text-xs font-medium transition-colors",
             expanded ? "bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-muted",
           )}
           aria-label={expanded ? "Riduci" : "Esplodi grafici"}
@@ -309,9 +309,9 @@ export function FeedbackTrendChart({
                   setDialog({ kind: "aggregated", day, questionnaireId: qid, questionnaireName: info.name });
                 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                <YAxis domain={[1, aggregatedMax]} allowDecimals={false} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" />
+                <YAxis domain={[1, aggregatedMax]} allowDecimals={false} tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" />
                 <Tooltip
                   contentStyle={{
                     background: "hsl(var(--card))",
@@ -373,9 +373,9 @@ export function FeedbackTrendChart({
                               });
                             }}
                           >
-                            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                            <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                            <YAxis domain={[1, steps]} allowDecimals={false} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                            <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" />
+                            <YAxis domain={[1, steps]} allowDecimals={false} tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" />
                             <Tooltip
                               contentStyle={{
                                 background: "hsl(var(--card))",
@@ -426,7 +426,7 @@ export function FeedbackTrendChart({
               {dialogRows.map((r, i) => (
                 <li
                   key={i}
-                  className="flex items-center justify-between rounded-md border border-border bg-muted/30 px-3 py-1.5 text-sm"
+                  className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-1.5 text-sm"
                 >
                   <span className="font-mono text-xs">{r.user}</span>
                   <span className="font-serif text-base text-primary">{r.value}</span>

@@ -289,7 +289,7 @@ function ImpostazioniPage() {
     alert("Reset completato per il sottoinsieme corrente.");
   };
 
-  if (loading) return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-secondary" /></div>;
+  if (loading) return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
 
   const fmt = (iso: string | null) => iso
     ? new Date(iso).toLocaleString("it-IT", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
@@ -307,7 +307,7 @@ function ImpostazioniPage() {
       {/* Stato cron + prossima notifica */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
         <div className="mb-4 flex items-center gap-2">
-          <Clock className="h-4 w-4 text-secondary" />
+          <Clock className="h-4 w-4 text-muted-foreground" />
           <h3 className="font-serif text-xl text-foreground">Cron automatico</h3>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -320,22 +320,22 @@ function ImpostazioniPage() {
         </div>
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <button onClick={recalculateNext} disabled={recalculating}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm hover:bg-muted disabled:opacity-60">
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm hover:bg-muted disabled:opacity-60">
             {recalculating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             Ricalcola prossima
           </button>
           <button onClick={toggleCron} disabled={togglingCron || cronActive === null}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm hover:bg-muted disabled:opacity-60">
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm hover:bg-muted disabled:opacity-60">
             {togglingCron ? <Loader2 className="h-4 w-4 animate-spin" /> : <Power className="h-4 w-4" />}
             {cronActive ? "Disattiva cron" : "Attiva cron"}
           </button>
           <button onClick={sendTestNow} disabled={sendingNow}
-            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent/90 disabled:opacity-60">
+            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent/90 disabled:opacity-60">
             {sendingNow ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             Invia ora
           </button>
           <button onClick={sendTestToMe} disabled={sendingTestMe}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-60">
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-60">
             {sendingTestMe ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             Invia test al mio device
           </button>
@@ -348,7 +348,7 @@ function ImpostazioniPage() {
       {/* Pianificazione */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
         <div className="mb-4 flex items-center gap-2">
-          <CalendarDays className="h-4 w-4 text-secondary" />
+          <CalendarDays className="h-4 w-4 text-muted-foreground" />
           <h3 className="font-serif text-xl text-foreground">Pianificazione notifiche</h3>
         </div>
 
@@ -362,7 +362,7 @@ function ImpostazioniPage() {
               <input
                 type="number" min={1} max={7} value={freqEdit}
                 onChange={(e) => setFreqEdit(Math.max(1, Math.min(7, Number(e.target.value) || 1)))}
-                className="w-20 rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="w-20 rounded-xl border border-border bg-card px-3 py-2 text-sm"
               />
               <span className="text-sm text-muted-foreground">notifiche/settimana (1–7)</span>
             </div>
@@ -381,7 +381,7 @@ function ImpostazioniPage() {
                     key={key}
                     type="button"
                     onClick={() => setDays((d) => ({ ...d, [key]: !d[key] }))}
-                    className={`min-w-[56px] rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
+                    className={`min-w-[56px] rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${
                       on
                         ? "border-secondary bg-secondary text-secondary-foreground"
                         : "border-border bg-card text-muted-foreground hover:bg-muted"
@@ -404,12 +404,12 @@ function ImpostazioniPage() {
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">dalle</span>
                 <input type="time" value={winStart} onChange={(e) => setWinStart(e.target.value)}
-                  className="rounded-md border border-input bg-background px-3 py-2 text-sm" />
+                  className="rounded-xl border border-border bg-card px-3 py-2 text-sm" />
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">alle</span>
                 <input type="time" value={winEnd} onChange={(e) => setWinEnd(e.target.value)}
-                  className="rounded-md border border-input bg-background px-3 py-2 text-sm" />
+                  className="rounded-xl border border-border bg-card px-3 py-2 text-sm" />
               </div>
             </div>
           </div>
@@ -423,7 +423,7 @@ function ImpostazioniPage() {
               value={notifTitle}
               onChange={(e) => setNotifTitle(e.target.value)}
               maxLength={60}
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm"
             />
           </div>
           <div>
@@ -436,14 +436,14 @@ function ImpostazioniPage() {
               maxLength={300}
               rows={3}
               placeholder="Es. È il momento del tuo check-in Pulse 📋"
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm"
             />
             <p className="mt-1 text-xs text-muted-foreground">{notifMessage.length}/300 caratteri</p>
           </div>
 
           <div className="flex justify-end">
             <button onClick={saveSchedule} disabled={savingSchedule}
-              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+              className="inline-flex items-center gap-1.5 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60">
               {savingSchedule ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               Salva pianificazione
             </button>
@@ -454,7 +454,7 @@ function ImpostazioniPage() {
       {/* Log notifiche del sottoinsieme corrente */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
         <div className="mb-4 flex items-center gap-2">
-          <BellRing className="h-4 w-4 text-secondary" />
+          <BellRing className="h-4 w-4 text-muted-foreground" />
           <h3 className="font-serif text-xl text-foreground">
             Log notifiche · {subset?.name ?? "—"}
           </h3>
@@ -496,7 +496,7 @@ function ImpostazioniPage() {
                         <td className="px-3 py-2 whitespace-nowrap">{new Date(l.sent_at).toLocaleString("it-IT")}</td>
                         <td className="px-3 py-2">
                           {l.status === "success" ? (
-                            <span className="inline-flex items-center gap-1 text-secondary">
+                            <span className="inline-flex items-center gap-1 text-muted-foreground">
                               <CheckCircle2 className="h-4 w-4" /> success
                             </span>
                           ) : (
@@ -529,11 +529,11 @@ function ImpostazioniPage() {
       {/* OneSignal */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
         <div className="mb-4 flex items-center gap-2">
-          <KeyRound className="h-4 w-4 text-secondary" />
+          <KeyRound className="h-4 w-4 text-muted-foreground" />
           <h3 className="font-serif text-xl text-foreground">Credenziali OneSignal</h3>
         </div>
         {!apiKey.trim() && (
-          <div className="mb-4 flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+          <div className="mb-4 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
               <p className="font-semibold">API Key OneSignal mancante</p>
@@ -545,25 +545,25 @@ function ImpostazioniPage() {
           <div>
             <label className="text-xs uppercase tracking-wider text-muted-foreground">App ID</label>
             <input value={appId} onChange={(e) => setAppId(e.target.value)}
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm" />
+              className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 font-mono text-sm" />
           </div>
           <div>
             <label className="text-xs uppercase tracking-wider text-muted-foreground">REST API Key</label>
             <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)}
               placeholder="••••••••"
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm" />
+              className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 font-mono text-sm" />
             <p className="mt-1 text-xs text-muted-foreground">Salvata in chiaro nella tabella; per la produzione le push usano i secret env (ONESIGNAL_REST_API_KEY).</p>
           </div>
           {testResult && (
-            <div className="rounded-md bg-muted/50 p-3 text-sm">{testResult}</div>
+            <div className="rounded-xl bg-muted/50 p-3 text-sm">{testResult}</div>
           )}
           <div className="flex flex-wrap justify-end gap-2">
             <button onClick={testConfig} disabled={testingCfg}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm hover:bg-muted disabled:opacity-60">
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm hover:bg-muted disabled:opacity-60">
               {testingCfg ? <Loader2 className="h-4 w-4 animate-spin" /> : <BellRing className="h-4 w-4" />} Testa connessione
             </button>
             <button onClick={saveConfig} disabled={savingCfg}
-              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+              className="inline-flex items-center gap-1.5 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60">
               {savingCfg ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Salva
             </button>
           </div>
@@ -583,9 +583,9 @@ function ImpostazioniPage() {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <input value={resetText} onChange={(e) => setResetText(e.target.value)}
             placeholder='Digita ELIMINA per confermare'
-            className="flex-1 min-w-[200px] rounded-md border border-input bg-background px-3 py-2 text-sm" />
+            className="flex-1 min-w-[200px] rounded-xl border border-border bg-card px-3 py-2 text-sm" />
           <button onClick={resetData} disabled={resetting || resetText !== "ELIMINA"}
-            className="inline-flex items-center gap-1.5 rounded-md bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground hover:bg-destructive/90 disabled:opacity-40">
+            className="inline-flex items-center gap-1.5 rounded-xl bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground hover:bg-destructive/90 disabled:opacity-40">
             {resetting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
             Elimina dati
           </button>
@@ -595,7 +595,7 @@ function ImpostazioniPage() {
       {/* Info sistema */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
         <div className="mb-3 flex items-center gap-2">
-          <Info className="h-4 w-4 text-secondary" />
+          <Info className="h-4 w-4 text-muted-foreground" />
           <h3 className="font-serif text-xl text-foreground">Info sistema</h3>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -609,7 +609,7 @@ function ImpostazioniPage() {
 
 function InfoBox({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md bg-muted/40 px-3 py-2">
+    <div className="rounded-xl bg-muted/40 px-3 py-2">
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="text-sm font-medium text-foreground">{value}</p>
     </div>

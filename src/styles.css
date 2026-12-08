@@ -5,16 +5,13 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Pulse — Design system ispirato ad Alef Consulting
- * Palette: blu petrolio profondo + verde oliva/lime + accento ocra
- * Tipografia: Cormorant Garamond (serif elegante) per titoli, Work Sans per UI
+ * Pulse — palette e tipografia di Alta Studio.
+ * Tipografia: Inter Tight.
  */
 
-/* Font caricati via <link> nel <head> (vedi src/routes/__root.tsx) */
-
 @theme inline {
-  --font-serif: 'Cormorant Garamond', Georgia, serif;
-  --font-sans: 'Work Sans', system-ui, sans-serif;
+  --font-serif: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
@@ -42,79 +39,45 @@
   --color-ring: var(--ring);
   --color-ring-offset-background: var(--background);
 
-  --color-petrol: var(--petrol);
-  --color-olive: var(--olive);
-  --color-ochre: var(--ochre);
-
   --gradient-brand: var(--gradient-brand);
   --shadow-soft: var(--shadow-soft);
   --shadow-elegant: var(--shadow-elegant);
 }
 
 :root {
-  --radius: 0.5rem;
+  --radius: 0.75rem;
 
-  /* Brand colors estratti da alefconsulting.com */
-  --petrol: oklch(0.38 0.05 220);        /* blu petrolio scuro */
-  --petrol-deep: oklch(0.28 0.05 225);
-  --olive: oklch(0.62 0.12 110);         /* verde oliva/lime */
-  --olive-deep: oklch(0.50 0.10 110);
-  --ochre: oklch(0.72 0.13 85);          /* accento giallo ocra */
-  --cream: oklch(0.97 0.01 90);
+  --background: hsl(217 65% 12%);
+  --foreground: hsl(210 40% 98%);
 
-  --background: oklch(0.98 0.005 90);
-  --foreground: oklch(0.20 0.03 220);
+  --card: hsl(221 65% 7%);
+  --card-foreground: hsl(210 40% 98%);
 
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.20 0.03 220);
+  --popover: hsl(221 65% 7%);
+  --popover-foreground: hsl(210 40% 98%);
 
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.20 0.03 220);
+  --primary: hsl(210 40% 98%);
+  --primary-foreground: hsl(217 65% 12%);
 
-  --primary: oklch(0.38 0.05 220);       /* petrolio */
-  --primary-foreground: oklch(0.97 0.01 90);
+  --secondary: hsl(217 32% 16%);
+  --secondary-foreground: hsl(210 40% 98%);
 
-  --secondary: oklch(0.62 0.12 110);     /* oliva */
-  --secondary-foreground: oklch(0.97 0.01 90);
+  --muted: hsl(217 32% 16%);
+  --muted-foreground: hsl(214 18% 72%);
 
-  --muted: oklch(0.94 0.01 90);
-  --muted-foreground: oklch(0.45 0.02 220);
+  --accent: hsl(217 28% 18%);
+  --accent-foreground: hsl(210 40% 98%);
 
-  --accent: oklch(0.72 0.13 85);         /* ocra */
-  --accent-foreground: oklch(0.20 0.03 220);
+  --destructive: hsl(0 72% 51%);
+  --destructive-foreground: hsl(0 0% 100%);
 
-  --destructive: oklch(0.55 0.20 25);
-  --destructive-foreground: oklch(0.98 0.005 90);
+  --border: hsl(220 24% 24%);
+  --input: hsl(220 28% 16%);
+  --ring: hsl(210 20% 78%);
 
-  --border: oklch(0.88 0.01 90);
-  --input: oklch(0.92 0.01 90);
-  --ring: oklch(0.62 0.12 110);
-
-  --gradient-brand: linear-gradient(135deg, oklch(0.38 0.05 220) 0%, oklch(0.62 0.12 110) 100%);
-  --shadow-soft: 0 2px 12px -4px oklch(0.20 0.03 220 / 0.08);
-  --shadow-elegant: 0 12px 40px -12px oklch(0.38 0.05 220 / 0.25);
-}
-
-.dark {
-  --background: oklch(0.18 0.03 220);
-  --foreground: oklch(0.96 0.01 90);
-  --card: oklch(0.22 0.03 220);
-  --card-foreground: oklch(0.96 0.01 90);
-  --popover: oklch(0.22 0.03 220);
-  --popover-foreground: oklch(0.96 0.01 90);
-  --primary: oklch(0.62 0.12 110);
-  --primary-foreground: oklch(0.18 0.03 220);
-  --secondary: oklch(0.30 0.04 220);
-  --secondary-foreground: oklch(0.96 0.01 90);
-  --muted: oklch(0.26 0.03 220);
-  --muted-foreground: oklch(0.70 0.02 90);
-  --accent: oklch(0.72 0.13 85);
-  --accent-foreground: oklch(0.18 0.03 220);
-  --destructive: oklch(0.60 0.20 25);
-  --destructive-foreground: oklch(0.96 0.01 90);
-  --border: oklch(0.30 0.03 220);
-  --input: oklch(0.30 0.03 220);
-  --ring: oklch(0.62 0.12 110);
+  --gradient-brand: transparent;
+  --shadow-soft: none;
+  --shadow-elegant: none;
 }
 
 @layer base {
@@ -122,18 +85,41 @@
     border-color: var(--color-border);
   }
 
+  html,
   body {
-    background-color: var(--color-background);
-    color: var(--color-foreground);
-    font-family: var(--font-sans);
+    min-height: 100%;
+    background-color: var(--background);
+    color: var(--foreground);
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
     font-weight: 400;
     -webkit-font-smoothing: antialiased;
+    background-image:
+      radial-gradient(ellipse 120% 80% at 50% 0%, hsl(217 52% 19%) 0%, transparent 55%),
+      radial-gradient(ellipse 90% 70% at 50% 100%, hsl(222 48% 6%) 0%, transparent 50%);
+    background-attachment: fixed;
+    min-height: 100dvh;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-serif);
-    font-weight: 500;
-    letter-spacing: -0.01em;
+    font-family: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  textarea:-webkit-autofill:hover,
+  textarea:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--foreground);
+    caret-color: var(--foreground);
+    box-shadow: 0 0 0 1000px var(--card) inset;
+    transition: background-color 99999s ease-out;
   }
 }
 

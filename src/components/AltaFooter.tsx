@@ -1,4 +1,4 @@
-import altaLogo from "@/assets/alta-logo.png";
+import altaLogo from "@/assets/alta-logo-white.png";
 
 type AltaFooterProps = {
   /** Margine extra in basso (es. per evitare la bottom nav utenti). */

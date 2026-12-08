@@ -128,7 +128,7 @@ function SetupPage() {
 
 
   if (loading) {
-    return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-secondary" /></div>;
+    return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   }
 
   return (
@@ -147,7 +147,7 @@ function SetupPage() {
           </div>
           <button
             onClick={() => setCreating(true)}
-            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-primary bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
           >
             <Plus className="h-4 w-4" /> Aggiungi
           </button>
@@ -158,12 +158,12 @@ function SetupPage() {
           <input
             value={questionnaireName}
             onChange={(e) => setQuestionnaireName(e.target.value)}
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm focus:outline-none focus:border-foreground/40 focus:outline-none"
           />
         </div>
 
         {questions.length === 0 ? (
-          <p className="rounded-md border border-dashed border-border bg-muted/30 p-6 text-center text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-border bg-muted/30 p-6 text-center text-sm text-muted-foreground">
             Nessuna domanda. Aggiungi la prima con il pulsante in alto.
           </p>
         ) : (
@@ -187,7 +187,7 @@ function SetupPage() {
           <button
             onClick={saveQuestionnaire}
             disabled={savingQ}
-            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent/90 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent/90 disabled:opacity-60"
           >
             {savingQ ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             Salva questionario
@@ -231,7 +231,7 @@ function SortableQuestionRow({
         <GripVertical className="h-4 w-4" />
       </button>
       <span className="text-xs font-mono text-muted-foreground">#{index}</span>
-      <Icon className="h-4 w-4 text-secondary" />
+      <Icon className="h-4 w-4 text-muted-foreground" />
       <span className="flex-1 truncate text-sm font-medium text-foreground">
         {q.text || <span className="italic text-muted-foreground">(senza testo)</span>}
         {q.frozen && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">freeze</span>}
@@ -285,7 +285,7 @@ function QuestionEditorModal({
             <textarea
               rows={2} value={draft.text}
               onChange={(e) => setDraft({ ...draft, text: e.target.value })}
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm"
             />
           </div>
 
@@ -296,8 +296,8 @@ function QuestionEditorModal({
                 <button
                   key={t} type="button" onClick={() => setType(t)}
                   className={cn(
-                    "rounded-md border px-3 py-2 text-xs font-medium transition-colors",
-                    draft.type === t ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:border-secondary",
+                    "rounded-xl border px-3 py-2 text-xs font-medium transition-colors",
+                    draft.type === t ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:border-foreground/40",
                   )}
                 >
                   {t === "scale" ? "Scala" : t === "closed" ? "Chiusa" : "Aperta"}
@@ -312,12 +312,12 @@ function QuestionEditorModal({
                 <div>
                   <label className="text-xs text-muted-foreground">Etichetta sinistra</label>
                   <input value={draft.labelMin} onChange={(e) => setDraft({ ...draft, labelMin: e.target.value })}
-                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+                    className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm" />
                 </div>
                 <div>
                   <label className="text-xs text-muted-foreground">Etichetta destra</label>
                   <input value={draft.labelMax} onChange={(e) => setDraft({ ...draft, labelMax: e.target.value })}
-                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+                    className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm" />
                 </div>
               </div>
               <div>
@@ -340,14 +340,14 @@ function QuestionEditorModal({
             <div>
               <label className="text-xs text-muted-foreground">Placeholder</label>
               <input value={draft.placeholder ?? ""} onChange={(e) => setDraft({ ...draft, placeholder: e.target.value })}
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+                className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm" />
             </div>
           )}
         </div>
 
         <div className="mt-6 flex justify-end gap-2">
-          <button onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted">Annulla</button>
-          <button onClick={handleSave} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <button onClick={onClose} className="rounded-xl border border-border px-4 py-2 text-sm hover:bg-muted">Annulla</button>
+          <button onClick={handleSave} className="rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
             {isEdit ? "Salva modifiche" : "Aggiungi"}
           </button>
         </div>
@@ -373,7 +373,7 @@ function ClosedOptionsEditor({ options, onChange }: { options: string[]; onChang
         {options.map((o, i) => (
           <li key={i} className="flex items-center gap-2">
             <input value={o} onChange={(e) => update(i, e.target.value)}
-              className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm" />
+              className="flex-1 rounded-xl border border-border bg-card px-3 py-2 text-sm" />
             <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="rounded p-1 text-xs text-muted-foreground hover:bg-muted disabled:opacity-30">↑</button>
             <button type="button" onClick={() => move(i, 1)} disabled={i === options.length - 1} className="rounded p-1 text-xs text-muted-foreground hover:bg-muted disabled:opacity-30">↓</button>
             <button type="button" onClick={() => remove(i)} disabled={options.length <= 2} className="rounded p-1 text-destructive hover:bg-destructive/10 disabled:opacity-30">
@@ -383,7 +383,7 @@ function ClosedOptionsEditor({ options, onChange }: { options: string[]; onChang
         ))}
       </ul>
       <button type="button" onClick={add} disabled={options.length >= 8}
-        className="mt-2 inline-flex items-center gap-1 rounded-md border border-dashed border-border px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted disabled:opacity-40">
+        className="mt-2 inline-flex items-center gap-1 rounded-xl border border-dashed border-border px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted disabled:opacity-40">
         <Plus className="h-3 w-3" /> Aggiungi opzione
       </button>
     </div>

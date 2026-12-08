@@ -117,7 +117,7 @@ function ProfiloPage() {
   return (
     <main className="mx-auto max-w-md px-5 pt-10">
       <header className="mb-8">
-        <p className="text-xs font-medium uppercase tracking-widest text-secondary">Pulse</p>
+        <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Pulse</p>
         <h1 className="mt-1 font-serif text-4xl text-primary">Profilo</h1>
       </header>
 
@@ -125,7 +125,7 @@ function ProfiloPage() {
       <div className="mb-4 rounded-xl border border-border bg-card p-5 shadow-soft">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-            <User className="h-6 w-6 text-secondary" />
+            <User className="h-6 w-6 text-muted-foreground" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-xs uppercase tracking-wider text-muted-foreground">
@@ -135,7 +135,7 @@ function ProfiloPage() {
           </div>
           <button
             onClick={handleCopy}
-            className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            className="inline-flex items-center gap-1 rounded-xl border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
           >
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             {copied ? "Copiato" : "Copia"}
@@ -157,7 +157,7 @@ function ProfiloPage() {
               onChange={(e) => setAlias(e.target.value)}
               placeholder="Nome, nomignolo o alias"
               maxLength={40}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm focus:outline-none focus:border-foreground/40 focus:outline-none"
             />
             <p className="mt-1.5 text-xs text-muted-foreground">
               Visibile solo a te su questo dispositivo. Non viene mai inviato al server.
@@ -166,7 +166,7 @@ function ProfiloPage() {
 
           <button
             type="submit"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90"
           >
             {saved ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
             {saved ? "Salvato" : "Salva"}
@@ -179,7 +179,7 @@ function ProfiloPage() {
         <div className="flex items-start gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted">
             {pushOn ? (
-              <Bell className="h-6 w-6 text-secondary" />
+              <Bell className="h-6 w-6 text-muted-foreground" />
             ) : (
               <BellOff className="h-6 w-6 text-muted-foreground" />
             )}
@@ -226,12 +226,12 @@ function ProfiloPage() {
               </div>
             )}
             {!pushChecking && diag?.notificationPermission === "denied" && (
-              <p className="mt-2 rounded-md bg-destructive/10 p-2 text-xs text-destructive">
+              <p className="mt-2 rounded-xl bg-destructive/10 p-2 text-xs text-destructive">
                 Hai bloccato le notifiche a livello di sistema. Riattivale da Impostazioni del dispositivo → Notifiche → Pulse.
               </p>
             )}
             {!pushChecking && pushOn && diag?.notificationPermission === "default" && (
-              <p className="mt-2 rounded-md bg-amber-100 p-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+              <p className="mt-2 rounded-xl bg-amber-100 p-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
                 Il toggle è attivo ma il permesso di sistema non è stato concesso: nessuna notifica arriverà finché non lo concedi.
               </p>
             )}
@@ -241,7 +241,7 @@ function ProfiloPage() {
                 type="button"
                 onClick={handleResync}
                 disabled={resyncing || !pushAvailable}
-                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-60"
               >
                 {resyncing ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
                 Re-sincronizza notifiche
@@ -260,7 +260,7 @@ function ProfiloPage() {
               {showDiag ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
             </button>
             {showDiag && diag && (
-              <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-md border border-border bg-muted/40 p-2 font-mono text-[10px] text-foreground">
+              <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-xl border border-border bg-muted/40 p-2 font-mono text-[10px] text-foreground">
                 <dt className="text-muted-foreground">iOS</dt><dd>{String(diag.isIOS)}{diag.iosVersion ? ` (${diag.iosVersion})` : ""}</dd>
                 <dt className="text-muted-foreground">PWA installata</dt><dd>{String(diag.isStandalone)}</dd>
                 <dt className="text-muted-foreground">Permesso</dt><dd>{diag.notificationPermission}</dd>
@@ -282,7 +282,7 @@ function ProfiloPage() {
       <div className="mb-4 rounded-xl border border-border bg-card p-5 shadow-soft">
         <div className="flex items-start gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted">
-            <KeyRound className="h-6 w-6 text-secondary" />
+            <KeyRound className="h-6 w-6 text-muted-foreground" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-xs uppercase tracking-wider text-muted-foreground">Gruppo attivo</p>
@@ -292,7 +292,7 @@ function ProfiloPage() {
             </p>
             <button
               onClick={handleChangeSubset}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
             >
               <LogOut className="h-3.5 w-3.5" /> Esci e inserisci un altro codice
             </button>

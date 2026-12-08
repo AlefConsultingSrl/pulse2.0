@@ -90,7 +90,7 @@ function StoricoPage() {
   if (loading) {
     return (
       <main className="mx-auto flex max-w-md items-center justify-center px-5 pt-20">
-        <Loader2 className="h-6 w-6 animate-spin text-secondary" />
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </main>
     );
   }
@@ -98,14 +98,14 @@ function StoricoPage() {
   return (
     <main className="mx-auto max-w-md px-5 pt-10">
       <header className="mb-6">
-        <p className="text-xs font-medium uppercase tracking-widest text-secondary">Pulse</p>
+        <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Pulse</p>
         <h1 className="mt-1 font-serif text-4xl text-primary">I miei feedback</h1>
       </header>
 
       {rows.length === 0 ? (
         <div className="rounded-xl border border-border bg-card p-8 text-center shadow-soft">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-muted">
-            <History className="h-7 w-7 text-secondary" />
+            <History className="h-7 w-7 text-muted-foreground" />
           </div>
           <p className="mt-4 font-serif text-xl text-foreground">Nessun feedback inviato</p>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -117,7 +117,7 @@ function StoricoPage() {
           <FeedbackTrendChart rows={rows} />
           <button
             onClick={exportCsv}
-            className="mb-4 inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            className="mb-4 inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
           >
             <Download className="h-4 w-4" /> Esporta i miei dati (CSV)
           </button>
@@ -164,7 +164,7 @@ function StoricoPage() {
                                 <span className="text-muted-foreground">{i + 1}. </span>
                                 {q?.text ?? a.questionId}
                               </p>
-                              <p className="mt-0.5 pl-5 font-medium text-secondary">
+                              <p className="mt-0.5 pl-5 font-medium text-muted-foreground">
                                 {a.value === null || a.value === ""
                                   ? "— nessuna risposta"
                                   : String(a.value)}

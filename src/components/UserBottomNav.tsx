@@ -18,7 +18,7 @@ export function UserBottomNav() {
             <Link
               key={to}
               to={to}
-              className={`flex flex-1 flex-col items-center gap-1 rounded-md px-2 py-1.5 text-xs transition-colors ${
+              className={`flex flex-1 flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-xs transition-colors ${
                 active
                   ? 'text-primary'
                   : 'text-muted-foreground hover:text-foreground'

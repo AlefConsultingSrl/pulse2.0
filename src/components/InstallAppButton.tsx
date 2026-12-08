@@ -21,7 +21,7 @@ export function InstallAppButton() {
     <>
       <button
         onClick={onClick}
-        className="fixed right-3 top-3 z-40 inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground shadow-md hover:bg-primary/90"
+        className="fixed right-3 top-3 z-40 inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground shadow-md hover:opacity-90"
         aria-label="Scarica app"
       >
         <Download className="h-3.5 w-3.5" />
@@ -39,7 +39,7 @@ export function InstallAppButton() {
           >
             <button
               onClick={() => setShowInstructions(false)}
-              className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground hover:bg-muted"
+              className="absolute right-2 top-2 rounded-xl p-1 text-muted-foreground hover:bg-muted"
               aria-label="Chiudi"
             >
               <X className="h-4 w-4" />

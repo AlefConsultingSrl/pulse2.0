@@ -24,11 +24,11 @@ function AdminLoginPage() {
     (typeof window !== "undefined" ? window.location.origin : null);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--gradient-brand)] px-4 py-8">
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-8">
       <div className="flex-1" />
       <div className="w-full max-w-sm rounded-xl border border-border bg-card p-8 shadow-elegant">
         <div className="mb-6 text-center">
-          <p className="text-xs font-medium uppercase tracking-widest text-secondary">Pulse</p>
+          <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Pulse</p>
           <h1 className="mt-1 font-serif text-3xl text-primary">Admin</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Gli account si creano e si gestiscono in ALTA Studio.
@@ -40,7 +40,7 @@ function AdminLoginPage() {
           onClick={() => {
             if (studio) window.location.assign(studio);
           }}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           <LogIn className="h-4 w-4" />
           ALTA Studio

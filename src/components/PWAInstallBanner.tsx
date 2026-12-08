@@ -63,7 +63,7 @@ export function PWAInstallBanner() {
       <div className="relative rounded-lg border border-border bg-card p-4 shadow-elegant">
         <button
           onClick={dismiss}
-          className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground hover:bg-muted"
+          className="absolute right-2 top-2 rounded-xl p-1 text-muted-foreground hover:bg-muted"
           aria-label="Chiudi"
         >
           <X className="h-4 w-4" />
@@ -85,7 +85,7 @@ export function PWAInstallBanner() {
             {deferred && (
               <button
                 onClick={install}
-                className="mt-3 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                className="mt-3 rounded-xl border border-primary bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
               >
                 Installa app
               </button>

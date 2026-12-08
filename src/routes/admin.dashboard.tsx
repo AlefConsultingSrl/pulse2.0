@@ -79,7 +79,7 @@ function AdminDashboard() {
   }, [feedbacks]);
 
   if (loading) {
-    return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-secondary" /></div>;
+    return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   }
 
   return (
@@ -150,7 +150,7 @@ function QuestionAnalytics({
     <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-wider text-secondary">{labelForType(q.type)}</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">{labelForType(q.type)}</p>
           <h4 className="mt-1 font-serif text-lg text-foreground">{q.text || "(senza testo)"}</h4>
         </div>
         <span className="text-xs text-muted-foreground">{values.length} risposte</span>
