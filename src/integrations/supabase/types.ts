@@ -327,7 +327,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      save_pulse_feedback: {
+        Args: { target_subset: string }
+        Returns: string
+      }
     }
     Enums: {
       app_role: "user" | "sub_admin" | "super_admin"

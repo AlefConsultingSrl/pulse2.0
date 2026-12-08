@@ -7,6 +7,7 @@ import type { Question, Answer } from "@/lib/questionnaire-types";
 import { isAnswered } from "@/lib/questionnaire-types";
 import { cn } from "@/lib/utils";
 import { CodeEntry } from "@/components/CodeEntry";
+import { publishPulseFeedback } from "@/lib/publish-knowledge";
 
 export const Route = createFileRoute("/")({
   ssr: false,
@@ -185,11 +186,13 @@ function QuestionnaireRunner({ q, subsetId }: { q: ActiveQuestionnaire; subsetId
       user_code: getUserCode(),
       answers: payload as unknown as never,
     });
-    setSubmitting(false);
     if (error) {
+      setSubmitting(false);
       alert("Errore nell'invio: " + error.message);
       return;
     }
+    await publishPulseFeedback(subsetId);
+    setSubmitting(false);
     setSubmitted(true);
   };
 

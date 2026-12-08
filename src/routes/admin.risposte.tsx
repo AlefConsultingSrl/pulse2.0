@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { FeedbackTrendChart } from "@/components/FeedbackTrendChart";
 import type { MyFeedbackItem } from "@/lib/storico.functions";
 import { useAdminSubset } from "@/components/admin/AdminSubsetContext";
+import { publishPulseFeedback } from "@/lib/publish-knowledge";
 
 export const Route = createFileRoute("/admin/risposte")({
   head: () => ({ meta: [{ title: "Pulse — Risposte" }] }),
@@ -261,6 +262,7 @@ function RispostePage() {
       return;
     }
     setRows((prev) => prev.filter((r) => r.id !== deleteTarget.id));
+    if (subsetId) await publishPulseFeedback(subsetId);
     toast.success("Risposta eliminata");
     setDeleteTarget(null);
   };

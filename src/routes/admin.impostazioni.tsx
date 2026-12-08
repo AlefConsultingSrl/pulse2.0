@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminSubset } from "@/components/admin/AdminSubsetContext";
+import { publishPulseFeedback } from "@/lib/publish-knowledge";
 
 export const Route = createFileRoute("/admin/impostazioni")({
   head: () => ({ meta: [{ title: "Pulse — Impostazioni" }] }),
@@ -284,6 +285,7 @@ function ImpostazioniPage() {
     }).eq("subset_id", subsetId);
     setResetting(false);
     if (e1 || e2) { alert("Errore: " + (e1?.message || e2?.message)); return; }
+    await publishPulseFeedback(subsetId);
     setResetText("");
     await refreshSchedule();
     alert("Reset completato per il sottoinsieme corrente.");
