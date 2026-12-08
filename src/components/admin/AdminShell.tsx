@@ -2,13 +2,12 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   LayoutDashboard, ListChecks, MessagesSquare, Settings, LogOut, Menu, X, ShieldCheck,
-  ChevronDown, Plus, Loader2, Layers,
+  ChevronDown, Loader2, Layers,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { AltaFooter } from "@/components/AltaFooter";
 import { useAdminSubset } from "@/components/admin/AdminSubsetContext";
-import { createSubset } from "@/lib/subsets.functions";
 
 const NAV = [
   { to: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -21,16 +20,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { loading, subsets, current, isSuper, setCurrent, refresh } = useAdminSubset();
+  const { loading, subsets, current, isSuper, setCurrent } = useAdminSubset();
 
   const handleLogout = async () => {
     await supabase.auth.signOut({ scope: "local" });
     navigate({ to: "/admin/login" });
   };
-
-  // Stato per creazione nuovo sottoinsieme
-  const [showCreate, setShowCreate] = useState(false);
-
 
   return (
     <div className="min-h-screen bg-background">
@@ -146,9 +141,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               loading={loading}
               subsets={subsets}
               current={current}
-              canCreate={isSuper}
               onSelect={(id) => setCurrent(id)}
-              onCreate={() => setShowCreate(true)}
             />
 
 
@@ -157,16 +150,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <Loader2 className="h-6 w-6 animate-spin text-secondary" />
               </div>
             ) : subsets.length === 0 ? (
-              isSuper ? (
-                <EmptySubsetsState onCreate={() => setShowCreate(true)} />
-              ) : (
-                <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground shadow-soft">
-                  Non hai ancora un sottoinsieme assegnato. Contatta un super admin.
-                </div>
-              )
+              <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground shadow-soft">
+                {isSuper
+                  ? "Nessuno spazio. Gli spazi si creano in ALTA Studio, quando promuovi un sub admin."
+                  : "Non hai uno spazio. Si assegna in ALTA Studio."}
+              </div>
             ) : !current ? (
               <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground shadow-soft">
-                Seleziona un sottoinsieme per continuare.
+                Seleziona uno spazio per continuare.
               </div>
             ) : (
               children
@@ -175,30 +166,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <AltaFooter />
         </main>
       </div>
-
-      {showCreate && (
-        <CreateSubsetDialog
-          onClose={() => setShowCreate(false)}
-          onCreated={async (id) => {
-            await refresh();
-            setCurrent(id);
-            setShowCreate(false);
-          }}
-        />
-      )}
     </div>
   );
 }
 
 function SubsetBar({
-  loading, subsets, current, canCreate, onSelect, onCreate,
+  loading, subsets, current, onSelect,
 }: {
   loading: boolean;
   subsets: ReturnType<typeof useAdminSubset>["subsets"];
   current: ReturnType<typeof useAdminSubset>["current"];
-  canCreate: boolean;
   onSelect: (id: string) => void;
-  onCreate: () => void;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -206,7 +184,7 @@ function SubsetBar({
     <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-soft">
       <div className="flex items-center gap-2">
         <Layers className="h-4 w-4 text-secondary" />
-        <span className="text-xs uppercase tracking-wider text-muted-foreground">Sottoinsieme</span>
+        <span className="text-xs uppercase tracking-wider text-muted-foreground">Spazio</span>
       </div>
       <div className="relative flex items-center gap-2">
         <button
@@ -243,105 +221,7 @@ function SubsetBar({
             </div>
           </>
         )}
-        {canCreate && (
-          <button
-            onClick={onCreate}
-            className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-          >
-            <Plus className="h-3.5 w-3.5" /> Nuovo
-          </button>
-        )}
       </div>
-    </div>
-  );
-}
-
-function EmptySubsetsState({ onCreate }: { onCreate: () => void }) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-10 text-center shadow-soft">
-      <Layers className="mx-auto h-10 w-10 text-secondary" />
-      <h2 className="mt-4 font-serif text-2xl text-foreground">Nessun sottoinsieme</h2>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Crea il primo sottoinsieme per iniziare a gestire questionari e notifiche.
-      </p>
-      <button
-        onClick={onCreate}
-        className="mt-5 inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-      >
-        <Plus className="h-4 w-4" /> Crea sottoinsieme
-      </button>
-    </div>
-  );
-}
-
-function CreateSubsetDialog({
-  onClose, onCreated,
-}: { onClose: () => void; onCreated: (id: string) => Promise<void> | void }) {
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErr(null);
-    const c = code.trim().toUpperCase();
-    const n = name.trim();
-    if (c.length < 2 || !/^[A-Za-z0-9_-]+$/.test(c)) {
-      setErr("Codice non valido. Usa solo lettere, numeri, _ e -.");
-      return;
-    }
-    if (n.length < 1) {
-      setErr("Inserisci un nome.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const sub = await createSubset({ data: { code: c, name: n } });
-      await onCreated(sub.id);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Errore");
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4">
-      <form onSubmit={submit} className="w-full max-w-md rounded-t-xl bg-card p-5 shadow-elegant sm:rounded-xl">
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="font-serif text-xl text-foreground">Nuovo sottoinsieme</h3>
-          <button type="button" onClick={onClose} aria-label="Chiudi"><X className="h-5 w-5 text-muted-foreground" /></button>
-        </div>
-        <div className="space-y-4">
-          <div>
-            <label className="text-xs uppercase tracking-wider text-muted-foreground">Codice (univoco)</label>
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-              placeholder="ES. TEAM-A"
-              autoCapitalize="characters"
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm"
-            />
-            <p className="mt-1 text-[11px] text-muted-foreground">Sarà il codice che gli utenti inseriscono al primo accesso.</p>
-          </div>
-          <div>
-            <label className="text-xs uppercase tracking-wider text-muted-foreground">Nome</label>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Es. Team Alfa"
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
-          </div>
-          {err && <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">{err}</p>}
-        </div>
-        <div className="mt-6 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted">Annulla</button>
-          <button type="submit" disabled={busy} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Crea
-          </button>
-        </div>
-      </form>
     </div>
   );
 }

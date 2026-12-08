@@ -16,24 +16,6 @@ async function verifyCaller(accessToken: string) {
   return data.user;
 }
 
-async function subsetIdsForTenant(tenantId: string | null): Promise<string[]> {
-  if (!tenantId) return [];
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: tenant } = await supabaseAdmin
-    .schema("platform")
-    .from("tenants")
-    .select("code")
-    .eq("id", tenantId)
-    .maybeSingle();
-  const { data: subsets, error } = await supabaseAdmin.from("subsets").select("id, code");
-  if (error) throw new Error(error.message);
-  const code = tenant?.code?.toLowerCase() ?? null;
-  const match = (subsets ?? []).find(
-    (row) => row.id === tenantId || (code !== null && row.code.toLowerCase() === code),
-  );
-  return match ? [match.id] : [];
-}
-
 export const getMyAdminInfo = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ accessToken: z.string().min(10) }).parse(d))
   .handler(async ({ data }): Promise<AdminInfo | null> => {
@@ -56,6 +38,6 @@ export const getMyAdminInfo = createServerFn({ method: "POST" })
     return {
       role: "sub_admin",
       isSuper: false,
-      allowedSubsetIds: await subsetIdsForTenant(profile.tenant_id),
+      allowedSubsetIds: profile.tenant_id ? [profile.tenant_id] : [],
     };
   });

@@ -306,6 +306,7 @@ export type Database = {
       tenants: {
         Row: {
           code: string
+          created_at: string
           id: string
           name: string
         }

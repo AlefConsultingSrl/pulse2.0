@@ -32,17 +32,21 @@ export function AdminSubsetProvider({ children }: { children: ReactNode }) {
   });
 
   const refresh = useCallback(async () => {
-    const list = await listSubsets();
+    const token = await getAccessToken();
+    const list = token ? await listSubsets({ data: { accessToken: token } }) : [];
     setAllSubsets(list);
     return list;
   }, []);
 
   const loadAll = useCallback(async () => {
     const token = await getAccessToken();
-    const [list, adminInfo] = await Promise.all([
-      listSubsets(),
+    const [listResult, infoResult] = await Promise.allSettled([
+      token ? listSubsets({ data: { accessToken: token } }) : Promise.resolve([]),
       token ? getMyAdminInfo({ data: { accessToken: token } }) : Promise.resolve(null),
     ]);
+    const list = listResult.status === "fulfilled" ? listResult.value : [];
+    const adminInfo = infoResult.status === "fulfilled" ? infoResult.value : null;
+    if (listResult.status === "rejected") console.error("[AdminSubset] list error", listResult.reason);
     setAllSubsets(list);
     setInfo(adminInfo);
 
