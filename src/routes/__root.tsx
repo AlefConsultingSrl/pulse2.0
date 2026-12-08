@@ -135,14 +135,14 @@ function RootComponent() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background pb-20">
+    <div className="flex min-h-screen flex-col bg-background">
+      <UserBottomNav />
       <div className="flex-1">
         <Outlet />
       </div>
       <AltaFooter />
       <PWAInstallBanner />
       <InstallAppButton />
-      <UserBottomNav />
     </div>
   );
 }

@@ -281,7 +281,7 @@ function QuestionnaireRunner({ q, subsetId }: { q: ActiveQuestionnaire; subsetId
       </div>
 
       {/* Footer nav */}
-      <div className="sticky bottom-20 mt-8 flex items-center justify-between gap-3 bg-background pb-4 pt-2">
+      <div className="sticky bottom-0 mt-8 flex items-center justify-between gap-3 bg-background pb-4 pt-2">
         <button
           onClick={goBack}
           disabled={idx === 0}

@@ -59,7 +59,7 @@ export function PWAInstallBanner() {
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-20 z-50 mx-auto max-w-md px-4">
+    <div className="fixed inset-x-0 bottom-4 z-50 mx-auto max-w-md px-4">
       <div className="relative rounded-lg border border-border bg-card p-4 shadow-elegant">
         <button
           onClick={dismiss}

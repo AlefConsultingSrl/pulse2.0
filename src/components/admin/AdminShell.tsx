@@ -1,19 +1,24 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  LayoutDashboard, ListChecks, MessagesSquare, Settings, LogOut, Menu, X, ShieldCheck,
-  ChevronDown, Loader2, Layers,
-} from "lucide-react";
+import { LogOut, Menu, ChevronDown, Loader2, Layers } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { AltaFooter } from "@/components/AltaFooter";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { useAdminSubset } from "@/components/admin/AdminSubsetContext";
 
 const NAV = [
-  { to: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/admin/setup", label: "Setup", icon: ListChecks },
-  { to: "/admin/risposte", label: "Risposte", icon: MessagesSquare },
-  { to: "/admin/impostazioni", label: "Impostazioni", icon: Settings },
+  { to: "/admin/dashboard", label: "Dashboard" },
+  { to: "/admin/setup", label: "Setup" },
+  { to: "/admin/risposte", label: "Risposte" },
+  { to: "/admin/impostazioni", label: "Impostazioni" },
 ] as const;
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -28,113 +33,74 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Top bar mobile */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-card px-4 py-3 md:hidden">
-        <button
-          onClick={() => setMobileOpen(true)}
-          className="rounded-xl p-1.5 text-foreground hover:bg-white/10"
-          aria-label="Apri menu"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-foreground" />
-          <span className="text-lg font-semibold tracking-tight text-foreground">Pulse Admin</span>
-        </div>
-        <button
-          onClick={handleLogout}
-          className="rounded-xl p-1.5 text-foreground hover:bg-white/10"
-          aria-label="Esci"
-        >
-          <LogOut className="h-5 w-5" />
-        </button>
-      </header>
-
-      {/* Drawer mobile */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 border-r border-border bg-card">
-            <div className="flex items-center justify-between border-b border-border px-5 py-4">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Admin</p>
-                <p className="text-xl font-semibold tracking-tight text-foreground">Pulse</p>
-              </div>
-              <button onClick={() => setMobileOpen(false)} aria-label="Chiudi menu">
-                <X className="h-5 w-5 text-muted-foreground" />
-              </button>
-            </div>
-            <nav className="flex flex-col gap-1 p-3">
-              {NAV.map(({ to, label, icon: Icon }) => {
-                const active = pathname === to || pathname.startsWith(to + "/");
-                return (
-                  <Link
-                    key={to}
-                    to={to}
-                    onClick={() => setMobileOpen(false)}
-                    className={cn(
-                      "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-                      active ? "bg-primary text-primary-foreground" : "text-foreground/80 hover:bg-white/5 hover:text-foreground",
-                    )}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {label}
-                  </Link>
-                );
-              })}
-            </nav>
-          </aside>
-        </div>
-      )}
-
-      <div className="md:flex md:min-h-screen">
-        {/* Sidebar desktop */}
-        <aside className="hidden w-64 shrink-0 border-r border-border bg-card md:flex md:flex-col">
-          <div className="border-b border-border px-5 py-5">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-foreground" />
-              <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                Admin
-              </span>
-            </div>
-            <p className="mt-3 text-2xl font-semibold tracking-tight text-foreground">Pulse</p>
-            <p className="text-xs text-muted-foreground">Pannello di controllo</p>
+    <div className="flex min-h-screen flex-col bg-background">
+      <header className="sticky top-0 z-50 w-full border-b border-border bg-background/80 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:h-16 md:px-8">
+          <div className="flex items-center gap-2">
+            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="text-foreground md:hidden" aria-label="Apri menu">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-72 border-border bg-card">
+                <SheetHeader className="pb-4 text-left">
+                  <SheetTitle className="text-lg font-semibold tracking-tight text-foreground">Pulse</SheetTitle>
+                  <p className="text-xs text-muted-foreground">Admin</p>
+                </SheetHeader>
+                <nav className="flex flex-col gap-1">
+                  {NAV.map(({ to, label }) => {
+                    const active = pathname === to || pathname.startsWith(`${to}/`);
+                    return (
+                      <Link
+                        key={to}
+                        to={to}
+                        onClick={() => setMobileOpen(false)}
+                        className={cn(
+                          "flex min-h-11 items-center rounded-xl px-4 py-3 text-[13px] font-medium transition-colors",
+                          active
+                            ? "bg-white/10 text-foreground"
+                            : "text-muted-foreground hover:bg-white/5 hover:text-foreground",
+                        )}
+                      >
+                        {label}
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </SheetContent>
+            </Sheet>
+            <Link to="/admin/dashboard" className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+              Pulse
+            </Link>
           </div>
 
-          <nav className="flex flex-1 flex-col gap-1 p-3">
-            {NAV.map(({ to, label, icon: Icon }) => {
-              const active = pathname === to || pathname.startsWith(to + "/");
+          <nav className="hidden items-center gap-6 md:flex">
+            {NAV.map(({ to, label }) => {
+              const active = pathname === to || pathname.startsWith(`${to}/`);
               return (
                 <Link
                   key={to}
                   to={to}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-                    active
-                      ? "bg-primary text-primary-foreground"
-                      : "text-foreground/80 hover:bg-white/5 hover:text-foreground",
+                    "text-[13px] font-medium transition-colors",
+                    active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  <Icon className="h-4 w-4" />
                   {label}
                 </Link>
               );
             })}
           </nav>
 
-          <div className="border-t border-border p-3">
-            <button
-              onClick={handleLogout}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/80 transition-colors hover:bg-white/5 hover:text-foreground"
-            >
-              <LogOut className="h-4 w-4" /> Esci
-            </button>
-          </div>
-        </aside>
+          <Button variant="outline" className="h-10 gap-2 px-3 text-[13px] font-medium" onClick={handleLogout}>
+            <LogOut className="h-4 w-4" />
+            Esci
+          </Button>
+        </div>
+      </header>
 
-        {/* Contenuto */}
-        <main className="flex flex-1 flex-col overflow-x-hidden">
+      <main className="flex flex-1 flex-col overflow-x-hidden">
           <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-10">
             {/* Selettore sottoinsieme */}
             <SubsetBar
@@ -165,7 +131,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
           <AltaFooter />
         </main>
-      </div>
     </div>
   );
 }
