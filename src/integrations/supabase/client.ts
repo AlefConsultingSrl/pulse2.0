@@ -17,8 +17,11 @@ function createSupabaseClient() {
   return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: {
       storage: typeof window !== 'undefined' ? localStorage : undefined,
+      storageKey: "alta-pulse-session",
       persistSession: true,
-      autoRefreshToken: true,
+      detectSessionInUrl: false,
+      // Studio refreshes the shared login. A second refresh here rotates that token and drops the user.
+      autoRefreshToken: false,
     }
   });
 }

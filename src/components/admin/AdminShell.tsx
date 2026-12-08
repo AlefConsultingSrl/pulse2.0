@@ -24,7 +24,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const { loading, subsets, current, isSuper, setCurrent, refresh } = useAdminSubset();
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     navigate({ to: "/admin/login" });
   };
 

@@ -1,4 +1,5 @@
 import { createRouter, useRouter } from "@tanstack/react-router";
+import { pulseRouterBasename } from "./lib/app-base";
 import { routeTree } from "./routeTree.gen";
 
 function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
@@ -57,6 +58,7 @@ function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => vo
 export const getRouter = () => {
   const router = createRouter({
     routeTree,
+    basepath: pulseRouterBasename(import.meta.env.BASE_URL),
     context: {},
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,

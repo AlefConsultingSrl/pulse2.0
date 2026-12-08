@@ -284,6 +284,57 @@ export type Database = {
       [_ in never]: never
     }
   }
+  platform: {
+    Tables: {
+      profiles: {
+        Row: {
+          id: string
+          role: "user" | "sub_admin" | "super_admin"
+          tenant_id: string | null
+        }
+        Insert: {
+          id: string
+          role?: "user" | "sub_admin" | "super_admin"
+          tenant_id?: string | null
+        }
+        Update: {
+          role?: "user" | "sub_admin" | "super_admin"
+          tenant_id?: string | null
+        }
+        Relationships: []
+      }
+      tenants: {
+        Row: {
+          code: string
+          id: string
+          name: string
+        }
+        Insert: {
+          code: string
+          id?: string
+          name: string
+        }
+        Update: {
+          code?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      app_role: "user" | "sub_admin" | "super_admin"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
 }
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">

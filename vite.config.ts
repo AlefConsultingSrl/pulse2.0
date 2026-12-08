@@ -6,4 +6,26 @@
 // You can pass additional config via defineConfig({ vite: { ... } }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
-export default defineConfig();
+import { pulseServerFnBase, pulseViteBase } from "./src/lib/app-base";
+
+const mode = process.argv.includes("dev") ? "development" : "production";
+
+export default defineConfig({
+  tanstackStart: {
+    router: {
+      basepath: mode === "development" ? "/pulse" : "/",
+    },
+    serverFns: {
+      base: pulseServerFnBase(mode),
+    },
+  },
+  vite: {
+    base: pulseViteBase(mode),
+    server: {
+      host: "::",
+      port: 8083,
+      strictPort: true,
+      origin: "http://localhost:3000",
+    },
+  },
+});
